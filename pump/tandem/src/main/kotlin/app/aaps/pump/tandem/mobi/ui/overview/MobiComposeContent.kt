@@ -28,7 +28,7 @@ import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
-import app.aaps.pump.common.events.EventPumpConnectionParametersChanged
+import app.aaps.pump.tandem.common.events.EventPumpConnectionParametersChanged
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModel
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus

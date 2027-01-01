@@ -14,24 +14,24 @@ import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.common.data.BasalProfileDto
-import app.aaps.pump.common.data.PumpTimeDifferenceDto
-import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.BolusType
+import app.aaps.pump.tandem.R
+import app.aaps.pump.tandem.common.data.BasalProfileDto
+import app.aaps.pump.tandem.common.data.PumpTimeDifferenceDto
+import app.aaps.pump.tandem.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.BolusType
 import app.aaps.pump.common.defs.PumpDriverState
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
-import app.aaps.pump.common.driver.connector.PumpConnectorAbstract
+import app.aaps.pump.tandem.common.driver.connector.PumpConnectorAbstract
 import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDataInterface
-import app.aaps.pump.common.driver.connector.commands.data.CustomCommandTypeInterface
-import app.aaps.pump.common.driver.connector.commands.data.FirmwareVersionInterface
-import app.aaps.pump.common.driver.connector.commands.parameters.PumpHistoryFilterInterface
-import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.driver.connector.commands.data.CustomCommandTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.data.FirmwareVersionInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpHistoryFilterInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
-import app.aaps.pump.common.utils.fromEpochMilliseconds
-import app.aaps.pump.common.utils.now
-import app.aaps.pump.common.R as Rpc
+import app.aaps.pump.tandem.common.util.fromEpochMilliseconds
+import app.aaps.pump.tandem.common.util.now
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
@@ -692,7 +692,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             TandemBolusEvent.DeliveryDone -> {
                 tandemPumpStatus.activeBolusData = null
 
-                bolusProgressData.updateProgress(percent = 100, status = TextRef.AndroidRes(Rpc.string.bolus_finished_post_bolus))
+                bolusProgressData.updateProgress(percent = 100, status = TextRef.AndroidRes(R.string.bolus_finished_post_bolus))
             }
         }
 

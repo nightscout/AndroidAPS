@@ -49,21 +49,24 @@ import app.aaps.pump.common.PumpPluginAbstract
 import app.aaps.pump.common.data.PumpStatus
 
 import app.aaps.pump.common.sync.PumpSyncStorage
-import app.aaps.pump.common.utils.ProfileUtil
+import app.aaps.pump.tandem.common.util.TandemProfileUtil
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 
-import app.aaps.pump.common.R as Rc
 
-import app.aaps.pump.common.defs.*
+import app.aaps.pump.common.defs.PumpHistoryEntryGroup
+import app.aaps.pump.common.defs.PumpTypeGroupConfig
+import app.aaps.pump.common.defs.TempBasalPair
+import app.aaps.pump.tandem.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.PumpErrorType
 import app.aaps.pump.common.defs.PumpDriverState
-import app.aaps.pump.common.defs.PumpRunningState
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.history.PumpHistoryPeriod
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshAction
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshCapable
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshType
-import app.aaps.pump.common.events.EventPumpForceDisconnect
-import app.aaps.pump.common.events.EventPumpConnectionParametersChanged
+import app.aaps.pump.tandem.common.events.EventPumpForceDisconnect
+import app.aaps.pump.tandem.common.events.EventPumpConnectionParametersChanged
 import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.mobi.driver.TandemMobiPumpDriverConfiguration
@@ -1078,8 +1081,8 @@ class TandemMobiPumpPlugin(
             aapsLogger.debug(TAG, "  Pump Profile:     null, returning false")
             return false
         } else {
-            val profileAsString = ProfileUtil.getBasalProfilesDisplayableAsStringOfArrayV2(profile, TandemMobiPumpModel)
-            val profileDriver = ProfileUtil.getProfilesByHourToString(pumpStatus.basalsByHour)
+            val profileAsString = TandemProfileUtil.basalsByHourAsString(profile, TandemMobiPumpModel)
+            val profileDriver = TandemProfileUtil.basalsByHourAsString(pumpStatus.basalsByHour)
 
             aapsLogger.debug(TAG, "AAPS Profile:     $profileAsString")
             aapsLogger.debug(TAG, "Pump Profile:     $profileDriver")
@@ -1302,7 +1305,7 @@ class TandemMobiPumpPlugin(
                 .enacted(false) //
                 .comment(
                     rh.gs(
-                        TextRef.AndroidRes(Rc.string.pump_cmd_err_bolus_could_not_be_delivered_no_insulin),
+                        TextRef.AndroidRes(R.string.pump_cmd_err_bolus_could_not_be_delivered_no_insulin),
                         reservoir,
                         detailedBolusInfo.insulin
                     )
@@ -1398,7 +1401,7 @@ class TandemMobiPumpPlugin(
                 pumpEnactResultProvider() //
                     .success(false) //
                     .enacted(false) //
-                    .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_bolus_could_not_be_delivered)))
+                    .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_bolus_could_not_be_delivered)))
             }
         }
     }
@@ -1444,7 +1447,7 @@ class TandemMobiPumpPlugin(
             // A running TBR would have to be cancelled first, so a new one must not be sent blind.
             aapsLogger.error(logPrefix + "setTempBasalPercent - TBR could not be read. Not setting a new one.")
             return pumpEnactResultProvider().success(false).enacted(false)
-                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_tbr_could_not_be_delivered)))
+                .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_tbr_could_not_be_delivered)))
         }
         val tbrCurrent = (tbrRead as? TbrReadResult.Running)?.tbr  // null: no TBR running
         if (tbrCurrent != null) {
@@ -1468,7 +1471,7 @@ class TandemMobiPumpPlugin(
             if (!sendCancelTbrToPump()) {
                 aapsLogger.error(logPrefix + "setTempBasalPercent - Cancel TBR failed.")
                 return pumpEnactResultProvider().success(false).enacted(false)
-                    .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_cant_cancel_tbr_stop_op)))
+                    .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_cant_cancel_tbr_stop_op)))
             }
         }
 
@@ -1487,7 +1490,7 @@ class TandemMobiPumpPlugin(
                 .percent(percent).duration(durationInMinutes)
         } else {
             return pumpEnactResultProvider().success(false).enacted(false) //
-                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_tbr_could_not_be_delivered)))
+                .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_tbr_could_not_be_delivered)))
         }
 
     }
@@ -1563,7 +1566,7 @@ class TandemMobiPumpPlugin(
             // The pump may still run the TBR: AAPS must keep it, and the cancel fails.
             aapsLogger.info(TAG, "cancelTempBasal - TBR could not be read, cancel failed.")
             return pumpEnactResultProvider().success(false).enacted(false) //
-                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_cant_cancel_tbr)))
+                .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_cant_cancel_tbr)))
         }
 
         if (tbrRead == TbrReadResult.NotRunning) {
@@ -1580,7 +1583,7 @@ class TandemMobiPumpPlugin(
         } else {
             aapsLogger.info(TAG, "cancelTempBasal - Cancel TBR failed.")
             return pumpEnactResultProvider().success(false).enacted(false) //
-                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_cant_cancel_tbr)))
+                .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_cant_cancel_tbr)))
         }
 
     }
@@ -1650,7 +1653,7 @@ class TandemMobiPumpPlugin(
         } else {
             pumpEnactResultProvider()
                 .success(false).enacted(false)
-                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_basal_profile_could_not_be_set)))
+                .comment(rh.gs(TextRef.AndroidRes(R.string.pump_cmd_err_basal_profile_could_not_be_set)))
         }
 
     }

@@ -3,8 +3,8 @@ package app.aaps.pump.tandem.common.data.defs
 import androidx.annotation.StringRes
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.pump.common.R as Rc
-import app.aaps.pump.common.defs.NotificationTypeInterface
+import app.aaps.core.ui.R as Rco
+import app.aaps.pump.tandem.common.defs.NotificationTypeInterface
 import app.aaps.pump.tandem.R
 
 enum class TandemNotificationType(override var notificationType: NotificationId,
@@ -21,12 +21,12 @@ enum class TandemNotificationType(override var notificationType: NotificationId,
                  notificationUrgency = NotificationLevel.NORMAL),
 
     DateTimeUpdated(notificationType = NotificationId.INSIGHT_DATE_TIME_UPDATED,
-                    resourceId = Rc.string.pump_time_updated,
+                    resourceId = Rco.string.pump_time_updated,
                     notificationUrgency = NotificationLevel.NORMAL,
                     validMinutes = 60),
 
     TimeDifferenceTooBig(notificationType = NotificationId.OMNIPOD_TIME_OUT_OF_SYNC,
-                         resourceId = Rc.string.pump_time_difference_too_big,
+                         resourceId = R.string.pump_time_difference_too_big,
                          notificationUrgency = NotificationLevel.NORMAL,
                          validMinutes = 60),
 

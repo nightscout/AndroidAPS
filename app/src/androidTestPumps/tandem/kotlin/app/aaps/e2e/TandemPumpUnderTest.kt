@@ -7,7 +7,7 @@ import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
-import app.aaps.pump.common.events.EventPumpConnectionParametersChanged
+import app.aaps.pump.tandem.common.events.EventPumpConnectionParametersChanged
 import app.aaps.pump.tandem.TandemOptions
 import app.aaps.pump.tandem.common.comm.link.EmulatorTandemLinkFactory
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion

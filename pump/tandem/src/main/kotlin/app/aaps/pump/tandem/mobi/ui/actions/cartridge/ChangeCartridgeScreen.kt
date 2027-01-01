@@ -34,7 +34,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.insulin.SelectInsulin
 import app.aaps.core.ui.compose.pump.StepProgressIndicator
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModel
 import app.aaps.pump.tandem.common.data.defs.RefreshData

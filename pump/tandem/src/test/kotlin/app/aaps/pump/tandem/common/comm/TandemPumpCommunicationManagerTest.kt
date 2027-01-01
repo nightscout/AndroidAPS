@@ -9,8 +9,8 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.Event
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.defs.PumpDriverState
-import app.aaps.pump.common.defs.PumpErrorType
-import app.aaps.pump.common.utils.PumpUtil
+import app.aaps.pump.tandem.common.defs.PumpErrorType
+import app.aaps.pump.tandem.common.util.PumpUtil
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager.OperationMode
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
 import app.aaps.pump.tandem.common.comm.link.TandemLink

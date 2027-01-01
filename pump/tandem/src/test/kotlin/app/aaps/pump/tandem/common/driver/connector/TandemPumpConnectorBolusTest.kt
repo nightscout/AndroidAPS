@@ -4,9 +4,9 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpInsulin
-import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.BolusType
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.BolusType
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import com.google.common.truth.Truth.assertThat
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.request.control.BolusPermissionRequest

@@ -16,9 +16,9 @@ import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoGroup
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
-import app.aaps.pump.common.defs.BasalProfileStatus
-import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.BasalProfileStatus
+import app.aaps.pump.tandem.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.data.SemaphoreInfoDto
@@ -57,7 +57,6 @@ import org.mockito.kotlin.whenever
 import org.mockito.quality.Strictness
 import app.aaps.core.interfaces.R as Rci
 import app.aaps.core.ui.R as Rco
-import app.aaps.pump.common.R as Rc
 
 /**
  * Tests for [MobiOverviewViewModel].
@@ -336,7 +335,7 @@ class MobiOverviewViewModelTest {
         assertThat(row(state, Rco.string.battery_label)?.level).isEqualTo(StatusLevel.NORMAL)
         assertThat(value(state, Rco.string.reservoir_label)).isEqualTo("150.0 U")
         assertThat(row(state, Rco.string.reservoir_label)?.level).isEqualTo(StatusLevel.NORMAL)
-        assertThat(value(state, Rco.string.last_connection_label)).isEqualTo(text(Rc.string.time_now))
+        assertThat(value(state, Rco.string.last_connection_label)).isEqualTo(text(R.string.time_now))
         assertThat(value(state, Rco.string.last_bolus_label)).isEqualTo("-")
         assertThat(row(state, R.string.tandem_active_bolus)).isNull()
         assertThat(value(state, Rco.string.base_basal_rate_label)).isEqualTo("1.2 U/h")
@@ -477,7 +476,7 @@ class MobiOverviewViewModelTest {
         setRunningPump()
         val row = row(createViewModel().uiState.value, Rco.string.last_connection_label)!!
 
-        assertThat(row.value).isEqualTo(text(Rc.string.time_now))
+        assertThat(row.value).isEqualTo(text(R.string.time_now))
         assertThat(row.level).isEqualTo(StatusLevel.NORMAL)
     }
 
@@ -564,7 +563,7 @@ class MobiOverviewViewModelTest {
         vm.uiState.value.primaryActions[0].onClick()
 
         verify(tandemPlugin, timeout(5_000)).resetStatusState()
-        verifyBlocking(commandQueue, timeout(5_000)) { readStatus(text(Rc.string.requested_by_user)) }
+        verifyBlocking(commandQueue, timeout(5_000)) { readStatus(text(R.string.requested_by_user)) }
     }
 
     @Test
@@ -584,7 +583,7 @@ class MobiOverviewViewModelTest {
         runBlocking { vm.onRefreshClick() }
 
         verify(tandemPlugin).resetStatusState()
-        verifyBlocking(commandQueue) { readStatus(text(Rc.string.requested_by_user)) }
+        verifyBlocking(commandQueue) { readStatus(text(R.string.requested_by_user)) }
     }
 
     @Test

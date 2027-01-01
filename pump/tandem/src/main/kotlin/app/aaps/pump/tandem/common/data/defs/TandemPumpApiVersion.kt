@@ -1,7 +1,7 @@
 package app.aaps.pump.tandem.common.data.defs
 
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ApiVersionResponse
-import app.aaps.pump.common.driver.connector.commands.data.FirmwareVersionInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.data.FirmwareVersionInterface
 
 enum class TandemPumpApiVersion(val description: String,
                                 val majorVersion: Int,

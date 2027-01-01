@@ -48,8 +48,8 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
 import app.aaps.pump.common.driver.history.PumpHistoryPeriod
-import app.aaps.pump.common.test.PreviewAAPSLogger
-import app.aaps.pump.common.test.PreviewResourceHelper
+import app.aaps.pump.tandem.common.test.PreviewAAPSLogger
+import app.aaps.pump.tandem.common.test.PreviewResourceHelper
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.common.database.data.defs.DatabaseQueryParameters

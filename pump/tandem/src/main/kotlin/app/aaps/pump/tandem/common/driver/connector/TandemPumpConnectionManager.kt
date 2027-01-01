@@ -1,11 +1,11 @@
 package app.aaps.pump.tandem.common.driver.connector
 
 import android.content.Context
-import app.aaps.pump.common.driver.connector.mgr.PumpConnectionManager
-import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.mgr.PumpConnectionManager
+import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
 import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDataInterface
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
-import app.aaps.pump.common.driver.connector.PumpConnectorInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.driver.connector.PumpConnectorInterface
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 import app.aaps.pump.common.defs.PumpDriverState
@@ -13,11 +13,11 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.BolusData
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.tandemDataStore
 import app.aaps.pump.common.defs.TempBasalPair
-import app.aaps.pump.common.driver.connector.commands.data.CustomCommandTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.data.CustomCommandTypeInterface
 import app.aaps.pump.tandem.common.driver.connector.def.TandemCustomCommand
 import app.aaps.pump.tandem.common.driver.connector.def.TandemCustomCommand.*
 import app.aaps.pump.tandem.common.driver.connector.response.AlarmStatusDto

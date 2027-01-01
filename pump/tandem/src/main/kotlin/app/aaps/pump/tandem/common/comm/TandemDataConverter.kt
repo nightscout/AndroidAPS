@@ -6,12 +6,12 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.Profile.ProfileValue
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
-import app.aaps.pump.common.data.BasalProfileDto
-import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.BolusStatus
-import app.aaps.pump.common.defs.BolusType
+import app.aaps.pump.tandem.common.data.BasalProfileDto
+import app.aaps.pump.tandem.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.BolusStatus
+import app.aaps.pump.tandem.common.defs.BolusType
 import app.aaps.pump.common.defs.TempBasalPair
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.common.driver.history.PumpDataConverter
 import app.aaps.pump.tandem.common.data.IDPSegmentDto

@@ -1,6 +1,6 @@
 package app.aaps.pump.tandem.common.data.defs
 
-import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
 
 enum class TandemPumpSettingType : PumpConfigurationTypeInterface {
     CONTROL_IQ_ENABLED,

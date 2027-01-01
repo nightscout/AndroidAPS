@@ -17,7 +17,7 @@ import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import com.jwoglom.pumpx2.pump.messages.helpers.Dates
-import app.aaps.pump.common.utils.PumpUtil
+import app.aaps.pump.tandem.common.util.PumpUtil
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.events.EventRefreshPumpData

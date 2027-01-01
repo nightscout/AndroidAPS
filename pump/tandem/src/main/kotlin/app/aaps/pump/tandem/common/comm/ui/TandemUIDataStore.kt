@@ -7,7 +7,7 @@ import app.aaps.core.data.time.T
 import app.aaps.core.keys.IntKey
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.tandem.common.database.data.dto.TandemHistoryRecordDto
 import app.aaps.pump.tandem.common.database.data.dto.TandemQualifyingEventDto
 import com.jwoglom.pumpx2.pump.TandemError

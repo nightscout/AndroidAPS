@@ -49,9 +49,9 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.pump.StepProgressIndicator
 import app.aaps.core.ui.compose.siteRotation.SiteLocationPicker
-import app.aaps.pump.common.defs.PumpRunningState
-import app.aaps.pump.common.test.PreviewAAPSLogger
-import app.aaps.pump.common.test.PreviewResourceHelper
+import app.aaps.pump.tandem.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.test.PreviewAAPSLogger
+import app.aaps.pump.tandem.common.test.PreviewResourceHelper
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModelInterface
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModelTest

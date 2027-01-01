@@ -1,7 +1,7 @@
 package app.aaps.pump.tandem.common.driver.connector.helpers
 
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.data.IDPSegmentDto

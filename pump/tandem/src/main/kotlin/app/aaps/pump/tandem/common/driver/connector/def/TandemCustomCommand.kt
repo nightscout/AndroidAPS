@@ -2,7 +2,7 @@ package app.aaps.pump.tandem.common.driver.connector.def
 
 import androidx.annotation.StringRes
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.pump.common.driver.connector.commands.data.CustomCommandTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.data.CustomCommandTypeInterface
 import app.aaps.pump.tandem.R
 
 enum class TandemCustomCommand(@StringRes var resourceId: Int) : CustomCommandTypeInterface {

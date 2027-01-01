@@ -3,8 +3,8 @@ package app.aaps.pump.tandem.common.driver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.common.defs.BasalProfileStatus
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.BasalProfileStatus
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.shared.tests.TestTubedPump

@@ -19,7 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.TandemLogSource
 import app.aaps.pump.tandem.common.comm.ui.TandemUIDataStore

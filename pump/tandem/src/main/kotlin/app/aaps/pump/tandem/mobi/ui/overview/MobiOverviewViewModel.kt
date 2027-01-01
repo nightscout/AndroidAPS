@@ -27,9 +27,9 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.pump.PumpInfoGroup
 import app.aaps.core.ui.compose.pump.PumpInfoInterface
-import app.aaps.pump.common.defs.BasalProfileStatus
-import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.PumpRunningState
+import app.aaps.pump.tandem.common.defs.BasalProfileStatus
+import app.aaps.pump.tandem.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.data.SemaphoreInfoDto
@@ -60,7 +60,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
 import app.aaps.core.ui.R as Rco
-import app.aaps.pump.common.R as Rc
 import app.aaps.core.interfaces.R as Rci
 
 
@@ -251,7 +250,7 @@ class MobiOverviewViewModel(
 
     suspend fun onRefreshClick() {
         tandemPlugin.resetStatusState()
-        commandQueue.readStatus(rh.gs(Rc.string.requested_by_user))
+        commandQueue.readStatus(rh.gs(R.string.requested_by_user))
     }
 
 
@@ -486,7 +485,7 @@ class MobiOverviewViewModel(
 
         val min = (System.currentTimeMillis() - lastConnection) / 1000 / 60
         if (lastConnection + 60 * 1000 > System.currentTimeMillis()) {
-            lastConnectionText.value = rh.gs(Rc.string.time_now)
+            lastConnectionText.value = rh.gs(R.string.time_now)
         } else if (lastConnection + 30 * 60 * 1000 < System.currentTimeMillis()) {
             lastConnectionText.value = if (min < 60) {
                 rh.gs(Rci.string.minago, min)

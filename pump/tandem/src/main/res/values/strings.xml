@@ -382,4 +382,28 @@
     <string name="tandem_wizard_existing_pump_cancel">Cancel</string>
 
 
+
+    <!-- Link, commands and errors -->
+    <string name="bolus_finished_post_bolus">Bolus finished, performing post-bolus checks</string>
+    <string name="requested_by_user" comment="26 characters max for translation">Requested by user</string>
+    <string name="pump_status_running">Running</string>
+    <string name="pump_status_unknown">Unknown</string>
+    <string name="time_now">Now</string>
+    <string name="ble_error_bt_disabled">Bluetooth disabled</string>
+    <string name="ble_error_no_bt_adapter">No Bluetooth Adapter</string>
+    <string name="ble_error_configured_pump_not_found">Configured Pump Not Found</string>
+    <string name="ble_error_pump_unreachable">Pump unreachable</string>
+    <string name="ble_error_failed_to_conn_to_ble_device">Failed To Connect To BLE Device</string>
+    <string name="ble_error_encryption_failed">Encryption Failed</string>
+    <string name="ble_error_pump_found_unbonded">Found not Bonded Pump</string>
+    <string name="ble_error_not_correct_pump">Device is not correct pump (%s)</string>
+    <string name="ble_error_pump_pair_invalid_pair_code">Pump Pair: Invalid Pair Code</string>
+    <string name="ble_error_communication_failure">Communication Failure</string>
+    <string name="pump_cmd_err_bolus_could_not_be_delivered_no_insulin">Bolus could not be delivered, because available insulin amount (%1$.2f) is less than bolus required (%2$.2f).</string>
+    <string name="pump_cmd_err_bolus_could_not_be_delivered">Bolus could not be delivered.</string>
+    <string name="pump_cmd_err_tbr_could_not_be_delivered">TBR could not be set.</string>
+    <string name="pump_cmd_err_basal_profile_could_not_be_set">Basal profile could not be set.</string>
+    <string name="pump_cmd_err_cant_cancel_tbr_stop_op">Could not cancel current TBR. Stopping operation.</string>
+    <string name="pump_cmd_err_cant_cancel_tbr">Could not cancel current TBR.</string>
+    <string name="pump_time_difference_too_big">Time difference between pump and phone is over %1$d s (%2$d)</string>
 </resources>

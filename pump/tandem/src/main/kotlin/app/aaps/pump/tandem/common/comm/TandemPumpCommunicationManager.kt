@@ -5,11 +5,11 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.common.data.PumpTimeDifferenceDto
+import app.aaps.pump.tandem.common.data.PumpTimeDifferenceDto
 import app.aaps.pump.common.defs.PumpDriverState
-import app.aaps.pump.common.defs.PumpErrorType
-import app.aaps.pump.common.utils.fromEpochMilliseconds
-import app.aaps.pump.common.utils.now
+import app.aaps.pump.tandem.common.defs.PumpErrorType
+import app.aaps.pump.tandem.common.util.fromEpochMilliseconds
+import app.aaps.pump.tandem.common.util.now
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
 import app.aaps.pump.tandem.common.comm.link.TandemLink

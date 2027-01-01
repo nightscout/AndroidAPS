@@ -1,14 +1,14 @@
 package app.aaps.pump.tandem.common.driver.connector
 
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.pump.common.defs.BolusData
+import app.aaps.pump.tandem.common.defs.BolusData
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDataInterface
-import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
-import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
+import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
-import app.aaps.pump.common.utils.PumpUtil
+import app.aaps.pump.tandem.common.util.PumpUtil
 import app.aaps.pump.tandem.common.comm.ui.TandemUiStateWriter
 import app.aaps.pump.tandem.common.data.defs.TandemPumpSettingType
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
