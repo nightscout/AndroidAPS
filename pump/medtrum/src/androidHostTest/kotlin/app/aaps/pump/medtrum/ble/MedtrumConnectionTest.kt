@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
+import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.pump.medtrum.MedtrumTestBase
 import app.aaps.pump.medtrum.code.ConnectionState
 import app.aaps.pump.medtrum.comm.enums.MedtrumPumpState
@@ -36,6 +37,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -43,6 +45,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -57,8 +62,16 @@ class MedtrumConnectionTest : MedtrumTestBase() {
 
     /** False: a connect gets no answer until a scan has found the base. */
     @Volatile private var phoneKnowsTheBase = true
+
+    /** True: a scan runs and gives nothing, as on iOS in the background. */
+    @Volatile private var scanGivesNothing = false
+    @Volatile private var scans = 0
     private val phone = object : BleCentral by central {
-        override fun scan(filter: ScanFilter): Flow<Advertisement> = central.scan(filter).onEach { phoneKnowsTheBase = true }
+        override fun scan(filter: ScanFilter): Flow<Advertisement> {
+            scans++
+            return central.scan(filter).filter { !scanGivesNothing }.onEach { phoneKnowsTheBase = true }
+        }
+
         override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> =
             if (phoneKnowsTheBase) central.connect(device, options) else BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT))
     }
@@ -95,14 +108,29 @@ class MedtrumConnectionTest : MedtrumTestBase() {
 
     private lateinit var connection: MedtrumConnection
 
+    /** What the settings hold for [MedtrumStringNonKey.KnownBase]. */
+    @Volatile private var storedBase = ""
+
     @BeforeEach
     fun prepareConnection() {
         whenever(dateUtil.now()).thenAnswer { System.currentTimeMillis() }
         whenever(preferences.get(MedtrumStringNonKey.SnInput)).thenReturn(emulator.state.serial.toString(16))
         whenever(preferences.get(MedtrumStringKey.MedtrumAlarmSettings)).thenReturn("6")
+        whenever(preferences.get(MedtrumStringNonKey.KnownBase)).thenAnswer { storedBase }
+        doAnswer { storedBase = it.getArgument(1) }.whenever(preferences).put(eq(MedtrumStringNonKey.KnownBase), any())
         medtrumPump.loadUserSettingsFromSP()
-        connection = MedtrumConnection(aapsLogger, medtrumPump, preferences, dateUtil, rxBus, rh, packetInjector, phone)
+        startDriver()
+    }
+
+    private fun startDriver() {
+        connection = MedtrumConnection(aapsLogger, medtrumPump, preferences, dateUtil, rxBus, rh, packetInjector, config, phone)
         connection.allowLinks(true)
+    }
+
+    /** Only the settings are left of the driver. */
+    private suspend fun restartTheApp() {
+        connection.close("the app ends")
+        startDriver()
     }
 
     @AfterEach
@@ -332,6 +360,92 @@ class MedtrumConnectionTest : MedtrumTestBase() {
         until("a link") { connection.isConnected }
 
         assertThat(connection.linkNumber).isEqualTo(1)
+    }
+
+    /** iOS can start AAPS in the background, where a scan for the base gives nothing. */
+    @Test
+    fun `on iOS the base needs no scan after an app start`() = runBlocking<Unit> {
+        whenever(config.platform).thenReturn(AppPlatform.Ios)
+        link()
+        assertThat(scans).isEqualTo(1)
+
+        restartTheApp()
+        scanGivesNothing = true
+        link()
+
+        assertThat(scans).isEqualTo(1)
+        assertThat(connection.send(GetTimePacket(packetInjector))).isEqualTo(CommandResult.DONE)
+    }
+
+    /** The address of a base is a random one, and Android can have forgotten that. */
+    @Test
+    fun `on Android the base is looked for after an app start`() = runBlocking<Unit> {
+        link()
+        restartTheApp()
+        link()
+
+        assertThat(scans).isEqualTo(2)
+        assertThat(storedBase).isEmpty()
+    }
+
+    @Test
+    fun `on iOS the base needs no scan after Bluetooth was off`() = runBlocking<Unit> {
+        whenever(config.platform).thenReturn(AppPlatform.Ios)
+        link()
+        central.setAdapterState(AdapterState.OFF)
+        until("the end of the link") { !connection.isConnected && !connection.isConnecting }
+        // The driver sees a change of Bluetooth a moment later
+        delay(200.milliseconds)
+        central.setAdapterState(AdapterState.ON)
+
+        link()
+
+        assertThat(scans).isEqualTo(1)
+    }
+
+    /** The address of a base can change when its power was off. */
+    @Test
+    fun `on iOS a stored base that does not answer is looked for, and the new one is stored`() = runBlocking<Unit> {
+        whenever(config.platform).thenReturn(AppPlatform.Ios)
+        central.isKnown = { it.value == MedtrumPumpSide.ADDRESS }
+        storedBase = "${emulator.state.serial} 00:00:00:00:00:01"
+
+        connection.connect("test")
+        until("the failed connect") { !connection.isConnecting }
+        assertThat(scans).isEqualTo(0)
+        link()
+
+        assertThat(scans).isEqualTo(1)
+        assertThat(storedBase).isEqualTo("${emulator.state.serial} ${MedtrumPumpSide.ADDRESS}")
+    }
+
+    /** The base was out of range and AAPS is in the background. The queue stops the scan after a while. */
+    @Test
+    fun `on iOS the stored base is used again after a scan that found nothing`() = runBlocking<Unit> {
+        whenever(config.platform).thenReturn(AppPlatform.Ios)
+        storedBase = "${emulator.state.serial} ${MedtrumPumpSide.ADDRESS}"
+        scanGivesNothing = true
+        phoneKnowsTheBase = false
+        connection.connect("test")
+        until("the failed connect") { !connection.isConnecting }
+
+        connection.connect("test")
+        until("the scan") { scans == 1 }
+        connection.close("test")
+        phoneKnowsTheBase = true
+        link()
+
+        assertThat(scans).isEqualTo(1)
+    }
+
+    @Test
+    fun `on iOS the stored base of another serial number is not used`() = runBlocking<Unit> {
+        whenever(config.platform).thenReturn(AppPlatform.Ios)
+        storedBase = "${emulator.state.serial + 1} 00:00:00:00:00:01"
+
+        link()
+
+        assertThat(scans).isEqualTo(1)
     }
 
     /** A real base with a faulted patch refused 29 logins in 5 minutes. Here the key of the login is a wrong one. */

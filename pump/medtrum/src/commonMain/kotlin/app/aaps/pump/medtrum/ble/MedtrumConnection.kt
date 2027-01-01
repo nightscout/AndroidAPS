@@ -3,6 +3,7 @@ package app.aaps.pump.medtrum.ble
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -25,6 +26,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.medtrum.MedtrumPump
@@ -43,6 +45,7 @@ import app.aaps.pump.medtrum.comm.packets.SubscribePacket
 import app.aaps.pump.medtrum.comm.packets.SynchronizePacket
 import app.aaps.pump.medtrum.di.MedtrumCentral
 import app.aaps.pump.medtrum.keys.MedtrumBooleanKey
+import app.aaps.pump.medtrum.keys.MedtrumStringNonKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -108,6 +111,7 @@ class MedtrumConnection(
     private val rxBus: RxBus,
     private val rh: TextResolver,
     private val injector: MetroMemberInjector,
+    private val config: Config,
     @MedtrumCentral private val central: BleCentral
 ) {
 
@@ -129,9 +133,12 @@ class MedtrumConnection(
     /** When the base refused the login of the last link, see [REFUSED_LOGIN_PAUSE]. */
     private var refusedAt: TimeMark? = null
 
-    // The base as the phone found it. Not stored: after an app start the driver looks for its serial number again.
+    // The base as the phone found it. After an app start, Android looks for its serial number again. iOS has [storedBase].
     private var knownDevice: DeviceId? = null
     private var knownSerial = 0L
+
+    /** The last connect got no link, so the next one looks for the base and does not take the [storedBase]. */
+    private var storedBaseFailed = false
 
     /**
      * Forgets the base when Bluetooth goes off, so that the next connect looks for it. The address of a base is a random one.
@@ -246,6 +253,8 @@ class MedtrumConnection(
         val link = when (val result = central.connect(device, ConnectOptions(services = listOf(SERVICE)))) {
             is BleResult.Ok     -> result.value
             is BleResult.Failed -> {
+                if (result.failure.kind != BleFailure.Kind.BLUETOOTH_OFF && result.failure.kind != BleFailure.Kind.NOT_AUTHORIZED)
+                    lock.withLock { storedBaseFailed = true }
                 connectFailed(result.failure)
                 return
             }
@@ -296,9 +305,11 @@ class MedtrumConnection(
         medtrumPump.connectionState = ConnectionState.DISCONNECTED
     }
 
-    /** The base of the last link, or the one that advertises [serial]. */
+    /** The base of the last link, the stored one, or the one that advertises [serial]. */
     private suspend fun findBase(serial: Long): DeviceId? {
-        lock.withLock { knownDevice.takeIf { knownSerial == serial } }?.let { return it }
+        lock.withLock { knownDevice.takeIf { knownSerial == serial } ?: storedBase(serial) }?.let { return it }
+        // Only one scan: when it finds nothing, or is stopped, the next connect takes the stored base again
+        lock.withLock { storedBaseFailed = false }
         aapsLogger.debug(LTag.PUMPBTCOMM, "Scanning for the pump base")
         return try {
             withTimeoutOrNull(SCAN_LIMIT) {
@@ -309,6 +320,27 @@ class MedtrumConnection(
             null
         }
     }
+
+    /**
+     * The base of the last good login, stored on iOS only. iOS can end AAPS and start it again in the background. A scan there
+     * gives results only for a service that the device advertises, and it is not known that a base advertises one. A connect to
+     * an id that iOS gave before needs no scan.
+     *
+     * Not on Android: the phone forgets that the address of a base is a random one, see [bluetoothWatch]. A scan in the
+     * background works there.
+     */
+    private fun storedBase(serial: Long): DeviceId? {
+        if (!storesBase || storedBaseFailed) return null
+        val stored = preferences.get(MedtrumStringNonKey.KnownBase)
+        return stored.substringAfter(' ', "").takeIf { it.isNotEmpty() && stored.substringBefore(' ') == serial.toString() }?.let { DeviceId(it) }
+    }
+
+    private fun storeBase(serial: Long, device: DeviceId) {
+        val now = "$serial ${device.value}"
+        if (storesBase && preferences.get(MedtrumStringNonKey.KnownBase) != now) preferences.put(MedtrumStringNonKey.KnownBase, now)
+    }
+
+    private val storesBase: Boolean get() = config.platform == AppPlatform.Ios
 
     private fun connectFailed(failure: BleFailure) {
         aapsLogger.error(LTag.PUMPBTCOMM, "Connect failed: $failure")
@@ -365,10 +397,12 @@ class MedtrumConnection(
             if (linkJob !== self || medtrumPump.connectionState != ConnectionState.CONNECTING) return
             knownDevice = device
             knownSerial = serial
+            storedBaseFailed = false
             linkNumber++
             session = own
             medtrumPump.connectionState = ConnectionState.CONNECTED
         }
+        storeBase(serial, device)
         aapsLogger.debug(LTag.PUMPBTCOMM, "Link $linkNumber is ready")
     }
 

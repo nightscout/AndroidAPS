@@ -36,7 +36,7 @@ class MedtrumEmulatorPeripheral(val pumpSide: MedtrumPumpSide) : EmulatedPeriphe
 
     /**
      * The base advertises the name "MT" and its serial number. Nothing while it is out of range. UNVERIFIED: that it does
-     * not advertise while a link is up.
+     * not advertise while a link is up, and that it advertises no service. Nobody looked at the services of a real one.
      */
     override fun advertisement(): Advertisement? {
         if (pumpSide.outOfRange || pumpSide.linkIsUp) return null
