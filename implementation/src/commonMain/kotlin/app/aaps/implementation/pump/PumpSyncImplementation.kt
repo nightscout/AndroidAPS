@@ -109,7 +109,7 @@ class PumpSyncImplementation(
         val storedType = preferences.get(StringNonKey.ActivePumpType)
         val storedSerial = preferences.get(StringNonKey.ActivePumpSerialNumber)
         if (activePlugin.activePump.selectedActivePump() is VirtualPump) return true
-        if (type.description == storedType && serialNumber == storedSerial) return true
+        if (type.description == storedType && isSameSerial(serialNumber, storedSerial)) return true
         // A pump that has not been talked to yet does not know its own serial: Dana keeps
         // `DanaPump.serialNumber` as "" and Diaconn keeps `serialNo` as 0 until the first connection,
         // and both are plain in-memory fields that start empty on every app start. That is "I do not
@@ -157,12 +157,12 @@ class PumpSyncImplementation(
             return timestamp >= allowedFrom
         }
 
-        if (activePlugin.activePump.selectedActivePump() is VirtualPump || (type.description == storedType && serialNumber == storedSerial && timestamp >= storedTimestamp)) {
+        if (activePlugin.activePump.selectedActivePump() is VirtualPump || (type.description == storedType && isSameSerial(serialNumber, storedSerial) && timestamp >= storedTimestamp)) {
             // data match
             return true
         }
 
-        if (showNotification && (type.description != storedType || serialNumber != storedSerial) && timestamp >= storedTimestamp)
+        if (showNotification && (type.description != storedType || !isSameSerial(serialNumber, storedSerial)) && timestamp >= storedTimestamp)
             notificationManager.post(NotificationId.WRONG_PUMP_DATA, CoreUiStrings.wrong_pump_data)
         aapsLogger.error(
             LTag.PUMP,
@@ -174,7 +174,13 @@ class PumpSyncImplementation(
     }
 
     private fun isRegisteredPump(type: PumpModel, serialNumber: String): Boolean =
-        type.description == preferences.get(StringNonKey.ActivePumpType) && serialNumber == preferences.get(StringNonKey.ActivePumpSerialNumber)
+        type.description == preferences.get(StringNonKey.ActivePumpType) && isSameSerial(serialNumber, preferences.get(StringNonKey.ActivePumpSerialNumber))
+
+    /**
+     * Letter case does not make another pump: a serial number that is a hex number can come in both cases. A Medtrum
+     * shows its number in upper case, and its records carry it in lower case.
+     */
+    private fun isSameSerial(first: String?, second: String?): Boolean = first.equals(second, ignoreCase = true)
 
     /**
      * When a temporary basal or an extended bolus of the active pump starts in AAPS, or null when it is not taken.
@@ -441,7 +447,7 @@ class PumpSyncImplementation(
     ): Boolean {
         val start = startInAaps(timestamp, duration, pumpType, pumpSerial) { from, to ->
             persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(from, to, true)
-                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }
+                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType.id && isSameSerial(it.ids.pumpSerial, pumpSerial) }
                 ?.let { Earlier(endedByPump = it.ids.endId != null, followed = persistenceLayer.getTemporaryBasalsStartingFromTime(it.timestamp + 1, true).isNotEmpty()) }
         } ?: return false
         val temporaryBasal = profileForRecord(start, "temporary basal $rate")?.let { profile ->
@@ -465,7 +471,7 @@ class PumpSyncImplementation(
     override suspend fun syncStopTemporaryBasalWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpModel, pumpSerial: String, ignorePumpIds: Boolean): Boolean {
         val at = if (ignorePumpIds) timestamp
         else stopInAaps(timestamp, pumpType, pumpSerial) { time ->
-            persistenceLayer.getTemporaryBasalActiveAt(time)?.takeIf { it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }?.timestamp
+            persistenceLayer.getTemporaryBasalActiveAt(time)?.takeIf { it.ids.pumpType == pumpType.id && isSameSerial(it.ids.pumpSerial, pumpSerial) }?.timestamp
         } ?: return false
         val result = persistenceLayer.syncPumpCancelTemporaryBasalIfAny(at, endPumpId, pumpType.id, pumpSerial)
         return result.updated.isNotEmpty()
@@ -555,7 +561,7 @@ class PumpSyncImplementation(
     override suspend fun syncExtendedBolusWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isEmulatingTB: Boolean, pumpId: Long, pumpType: PumpModel, pumpSerial: String): Boolean {
         val start = startInAaps(timestamp, duration, pumpType, pumpSerial) { from, to ->
             persistenceLayer.getExtendedBolusesStartingFromTimeToTime(from, to, true)
-                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }
+                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType.id && isSameSerial(it.ids.pumpSerial, pumpSerial) }
                 ?.let { Earlier(endedByPump = it.ids.endId != null, followed = persistenceLayer.getExtendedBolusesStartingFromTime(it.timestamp + 1, true).isNotEmpty()) }
         } ?: return false
         // Taken from the registration: only the part that is still to come.
@@ -579,7 +585,7 @@ class PumpSyncImplementation(
 
     override suspend fun syncStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpModel, pumpSerial: String): Boolean {
         val at = stopInAaps(timestamp, pumpType, pumpSerial) { time ->
-            persistenceLayer.getExtendedBolusActiveAt(time)?.takeIf { it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }?.timestamp
+            persistenceLayer.getExtendedBolusActiveAt(time)?.takeIf { it.ids.pumpType == pumpType.id && isSameSerial(it.ids.pumpSerial, pumpSerial) }?.timestamp
         } ?: return false
         val result = persistenceLayer.syncPumpStopExtendedBolusWithPumpId(at, endPumpId, pumpType.id, pumpSerial)
         return result.updated.isNotEmpty()

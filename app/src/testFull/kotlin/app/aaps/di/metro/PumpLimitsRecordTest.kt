@@ -1,10 +1,10 @@
 package app.aaps.di.metro
 
 import app.aaps.core.data.pump.defs.DoseSteps
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpModelId
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TempBasalLimits
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
@@ -48,8 +48,8 @@ class PumpLimitsRecordTest {
 
     private val root = testRoot()
 
-    /** The pumps of all drivers, and the old types that only records still have. */
-    private val models: Map<String, PumpModel> = (root.pumpModels.all + PumpType.entries).associateBy { it.id.name }
+    /** The pumps of all drivers, and those that no driver supports. */
+    private val models: Map<String, PumpModel> = root.pumpModels.all.associateBy { it.id.name }
 
     private val record: Map<String, String> = blocks(checkNotNull(javaClass.getResource("/pump-limits.txt")).readText())
 
@@ -66,7 +66,7 @@ class PumpLimitsRecordTest {
             assertWithMessage("The values of this build are in ${now.absolutePath}").that(differences.joinToString("\n")).isEmpty()
         }
         // An empty record would accept everything.
-        assertThat(record.size).isAtLeast(40)
+        assertThat(record.size).isAtLeast(37)
     }
 
     /** A driver can change its description. Without a pump, it has the values of its type, and the type is the recorded one. */
@@ -128,7 +128,7 @@ class PumpLimitsRecordTest {
     private fun block(model: PumpModel): String = buildString {
         val limits = model.limits
         appendLine("stored: database ${model.id.toDb()}, JSON ${Json.encodeToString(PumpModelId.serializer(), model.id)}")
-        appendLine("name: \"${model.description}\", a client reads it as ${(root.pumpModels.byDescription(model.description) ?: PumpType.GENERIC_AAPS).id}")
+        appendLine("name: \"${model.description}\", a client reads it as ${(root.pumpModels.byDescription(model.description) ?: GenericPump).id}")
         appendLine("user log: ${model.source.name}")
         append(describe(PumpDescription().fillFor(model)))
         appendLine("type, highest basal: ${limits.basal.max ?: "none"}")
@@ -222,7 +222,7 @@ class PumpLimitsRecordTest {
             "O5PumpPlugin" to Omnipod5PumpModel,
             "OmnipodDashPumpPlugin" to OmnipodDashPumpModel,
             "OmnipodErosPumpPlugin" to OmnipodErosPumpModel,
-            "VirtualPumpPlugin" to PumpType.GENERIC_AAPS
+            "VirtualPumpPlugin" to GenericPump
         )
     }
 }

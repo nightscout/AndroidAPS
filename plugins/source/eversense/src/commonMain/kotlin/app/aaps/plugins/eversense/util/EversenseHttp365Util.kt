@@ -345,18 +345,20 @@ class EversenseHttp365Util {
             currentSensorId: String = ""
         ): UploadOutcome {
             if (readings.isEmpty() && calibrations.isEmpty()) return UploadOutcome(success = true)
+            val alertSensorId = (readings.firstOrNull { it.sensorId.isNotBlank() }?.sensorId ?: currentSensorId).take(16)
+            if (readings.isEmpty() && (alertSensorId.length != 16 || alertSensorId.any { it.digitToIntOrNull(16) == null } || alertSensorId.all { it == '0' })) {
+                aapsLogger.warn(LTag.BGSOURCE, "Deferring 365 calibration upload until the sensor ID is known")
+                return UploadOutcome(success = false, error = "missing or invalid sensor ID")
+            }
             val token = getOrRefreshToken(aapsLogger, preferences) ?: run {
                 aapsLogger.error(LTag.BGSOURCE, "Cannot post device events — no valid access token")
                 return UploadOutcome(success = false, error = "no valid access token")
             }
             return try {
-                val rawSensorId = readings.firstOrNull { it.sensorId.isNotBlank() }?.sensorId ?: currentSensorId
                 val portalReadings = readings.map { reading ->
                     if (reading.sensorId.length < 16) reading
                     else reading.copy(sensorId = reading.sensorId.take(16).chunked(2).asReversed().joinToString("").uppercase())
                 }
-                // The 365 event layouts use the same eight sensor bytes in opposite orders.
-                val alertSensorId = rawSensorId.take(16)
                 val tzOffsetSec = BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()) / 1000
                 val offsetBytes = Base64.encode(EversenseDmsBinaryCodec.int32LE(tzOffsetSec))
                 val sgBytes = EversenseDmsBinaryCodec.buildSgBytes(portalReadings)

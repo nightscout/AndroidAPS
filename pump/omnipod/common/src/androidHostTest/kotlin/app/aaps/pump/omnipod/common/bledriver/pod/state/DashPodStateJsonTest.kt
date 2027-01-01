@@ -158,6 +158,14 @@ class DashPodStateJsonTest : TestBase() {
     }
 
     @Test
+    fun `a command that the pod answered with its fault stays so after an app restart`() {
+        val text = written(fullState().also { it.activeCommand!!.answeredWithFault = true })
+
+        assertThat(text).contains("\"answeredWithFault\":true")
+        assertThat(read(text).activeCommand!!.answeredWithFault).isTrue()
+    }
+
+    @Test
     fun `a state of an older build is read`() {
         // The segments under their old name, a bolus type of AAPS 3.x, a key that is gone and no newer fields
         val state = read(

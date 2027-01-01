@@ -17,6 +17,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandCTS
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
+import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
 import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
@@ -46,16 +47,18 @@ class PodEmulatorPeripheralTest {
         val data = CharacteristicId(PodEmulatorPeripheral.SERVICE, BleUuid.of(BluetoothServiceUuids.dataCharacteristicUuid(type)))
 
         /** The filter the driver scans with for a pod that is not paired yet. */
-        val newPodFilter = ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.unpairedAdvertisementUuid(type))))
+        val newPodFilter = if (type.isO5) o5Filter(BluetoothServiceUuids.O5_UNPAIRED_PDM_ID) else ScanFilter(services = listOf(BleUuid.of(PodScanner.SCAN_FOR_SERVICE_UUID)))
+
+        fun o5Filter(controllerId: Long) = ScanFilter(services = BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(controllerId).map { BleUuid.of(it) })
 
         suspend fun scan(filter: ScanFilter = newPodFilter): Advertisement? = withTimeoutOrNull(SHORT) { central.scan(filter).first() }
 
         suspend fun connect(): BleLink = (central.connect(peripheral.device) as BleResult.Ok).value
     }
 
-    private fun pod(type: PodType = PodType.DASH): Pod {
+    private fun pod(type: PodType = PodType.DASH, now: () -> Long = System::currentTimeMillis): Pod {
         val central = EmulatedBleCentral(logger)
-        val emulator = if (type.isO5) PodEmulator(logger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) else PodEmulator(logger)
+        val emulator = if (type.isO5) PodEmulator(logger, now = now, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) else PodEmulator(logger, now = now)
         lateinit var peripheral: PodEmulatorPeripheral
         peripheral = PodEmulatorPeripheral(emulator, logger, config, type) { old ->
             central.remove(old)
@@ -108,6 +111,53 @@ class PodEmulatorPeripheralTest {
         assertThat(pod.scan()).isNull()
         val paired = pod.scan(ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x1092L)))))!!
         assertThat(PodAdvertisement.parse(paired.serviceUuids, PodType.OMNIPOD_5)!!.pdmId).isEqualTo(0x1092L)
+    }
+
+    @Test
+    fun `an Omnipod 5 pod with a fault advertises that it wants attention`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+
+        pod.peripheral.emulator.state.alarmType = 0x14
+
+        assertThat(pod.scan()!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe02")
+    }
+
+    /** As a real one that was filled 12 hours before (pull request 204 of loopandlearn OmnipodKit). Its alert of slot 7 was active. */
+    @Test
+    fun `a new Omnipod 5 pod that waited too long for its activation advertises the normal status`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+
+        assertThat(pod.peripheral.emulator.waitTooLongWithActivation()).isTrue()
+
+        assertThat(pod.peripheral.emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED)
+        assertThat(pod.peripheral.emulator.state.activeAlerts).isEqualTo(0x80)
+        assertThat(pod.scan()!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe00")
+    }
+
+    /** As a real one with its expiration alert (public report in pull request 2545 of LoopKit Loop). */
+    @Test
+    fun `a paired Omnipod 5 pod with only an alert advertises the normal status`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+        pod.peripheral.emulator.paired(ByteArray(16), podId = 0x1093L, controllerId = 0x1092L)
+
+        pod.peripheral.emulator.state.activeAlerts = 0x80
+
+        assertThat(pod.scan(pod.o5Filter(0x1092L))!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0a0000109200")
+    }
+
+    /** As a real one: it stopped with no contact, and the next scan found it with status 2. */
+    @Test
+    fun `a paired Omnipod 5 pod advertises that it wants attention once its 80 hours are over`() = runBlocking {
+        var clock = 1_700_000_000_000L
+        val pod = pod(PodType.OMNIPOD_5, now = { clock })
+        pod.peripheral.emulator.paired(ByteArray(16), podId = 0x1093L, controllerId = 0x1092L)
+        pod.peripheral.emulator.state.podStatus = EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
+        pod.peripheral.emulator.state.activatedAt = clock
+
+        clock += 80 * 3_600_000L - 1
+        assertThat(pod.scan(pod.o5Filter(0x1092L))!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0a0000109200")
+        clock += 1
+        assertThat(pod.scan(pod.o5Filter(0x1092L))!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0a0000109202")
     }
 
     @Test

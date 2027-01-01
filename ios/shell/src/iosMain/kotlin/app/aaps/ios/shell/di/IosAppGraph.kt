@@ -174,7 +174,7 @@ interface IosAppGraph : MetroViewModelMultibindings {
     /**
      * The pump drivers, keyed by their order. CareLevo registers here through
      * `CarelevoIosRegistration`, Dana RS and Dana-i through `DanaRSIosRegistration`, the Diaconn
-     * G8 through `DiaconnIosRegistration`, the Equil through `EquilIosRegistration`.
+     * G8 through `DiaconnIosRegistration`, the Equil through `EquilIosRegistration`, the Medtrum through `MedtrumIosRegistration`.
      *
      * `@Multibinds(allowEmpty = true)` for the reason `AppRootGraph` gives: a map with no
      * contributions has no binding at all, and Metro reports "no binding found" rather than an empty

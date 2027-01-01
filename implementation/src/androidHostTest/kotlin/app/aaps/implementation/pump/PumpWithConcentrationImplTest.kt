@@ -3,8 +3,10 @@ package app.aaps.implementation.pump
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.pump.defs.DoseStep
+import app.aaps.core.data.pump.defs.DoseSteps
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -212,13 +214,15 @@ class PumpWithConcentrationImplTest : TestBase() {
     }
 
     /**
-     * A pump type with a step per amount: the amount is converted to pump units BEFORE the table is read.
+     * A pump with a step per amount: the amount is converted to pump units BEFORE the table is read.
      * The interface default, reading the already scaled description, would read the table with insulin units.
      */
     @Test
     fun `bolusStepSize reads the step table with the amount in pump units`() = runBlocking<Unit> {
         setupConcentration(2.0)
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.ACCU_CHEK_INSIGHT_VIRTUAL))
+        val steps = DoseSteps(0.05, listOf(DoseStep(0.0, 2.0, 0.05), DoseStep(2.0, 5.0, 0.1), DoseStep(5.0, 10.0, 0.2), DoseStep(10.0, null, 0.5)))
+        val model = SentPumpModel(TestTubedPump).copy(limits = TestTubedPump.limits.copy(bolus = steps))
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(model))
 
         // The table: 0.05 below 2, 0.1 below 5, 0.2 below 10, then 0.5. The amounts are picked so that the
         // amount in insulin units would land in another band than the amount in pump units.

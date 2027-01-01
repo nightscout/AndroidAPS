@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Syringe / insulin pen icon. Used for Sources.MDI (Multiple Daily Injections) — the label
- * applied to user-entered treatments via PumpType.USER.
+ * applied to user-entered treatments.
  *
  * replaces ic_ict
  *

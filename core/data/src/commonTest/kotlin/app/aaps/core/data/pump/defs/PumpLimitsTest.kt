@@ -34,10 +34,18 @@ class PumpLimitsTest {
 
     /** A master sends the limits to its clients. */
     @Test
-    fun theLimitsOfEveryPumpSurviveJson() {
-        for (type in PumpType.entries) {
-            val text = Json.encodeToString(PumpLimits.serializer(), type.limits)
-            assertEquals(type.limits, Json.decodeFromString(PumpLimits.serializer(), text), type.name)
+    fun theLimitsSurviveJson() {
+        val percent = GenericPump.limits
+        val absolute = percent.copy(
+            bolus = steps,
+            tempBasal = TempBasalLimits.Absolute(step = 0.05, max = 35.0, durationStep = 30, maxDuration = 24 * 60, takes15Minutes = false, takes30Minutes = true),
+            basal = percent.basal.copy(steps = steps, max = 5.0)
+        )
+        val without = percent.copy(extendedBolus = null, tempBasal = null)
+
+        for (limits in listOf(percent, absolute, without)) {
+            val text = Json.encodeToString(PumpLimits.serializer(), limits)
+            assertEquals(limits, Json.decodeFromString(PumpLimits.serializer(), text))
         }
     }
 }

@@ -45,6 +45,7 @@ import app.aaps.plugins.eversense.di.EversenseCentral
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseType
+import app.aaps.plugins.eversense.exceptions.EversenseCalibrationUnconfirmedException
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
 import app.aaps.plugins.eversense.keys.EversensePlacementAction.PlaceTransmitter
 import app.aaps.core.keys.interfaces.withClick
@@ -59,6 +60,7 @@ import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.ui.EversenseComposeContent
 import app.aaps.plugins.eversense.ui.IcPluginEversense
+import app.aaps.plugins.eversense.util.DmsAccessTokens
 import app.aaps.plugins.eversense.util.DmsHttpClient
 import app.aaps.plugins.eversense.util.EversenseHttpE3Util
 import app.aaps.plugins.eversense.util.StorageKeys
@@ -352,7 +354,13 @@ class EversensePlugin(
                 return@withContext rh.gs(EversenseStrings.eversense_calibration_failed)
             }
         }
-        val success = eversense.sendCalibration(value)
+        val success = try {
+            eversense.sendCalibration(value)
+        } catch (e: EversenseCalibrationUnconfirmedException) {
+            aapsLogger.warn(LTag.BGSOURCE, "Eversense calibration not confirmed: ${e.message}")
+            eversense.triggerFullSync(force = true)
+            return@withContext rh.gs(EversenseStrings.eversense_calibration_unconfirmed)
+        }
         aapsLogger.info(LTag.BGSOURCE, "Eversense calibration result: $success")
         if (!success) return@withContext rh.gs(EversenseStrings.eversense_calibration_failed)
         // A BG check at the time of sending, as a source that reports its calibrations stores them: it shows on the
@@ -714,7 +722,8 @@ class EversensePlugin(
                 aapsLogger,
                 config.VERSION_NAME,
                 careBaseUrl = { EversenseHttpE3Util.careBaseUrl(prefs) },
-                getToken = { EversenseHttpE3Util.getOrRefreshToken(aapsLogger, prefs) }
+                getToken = { EversenseHttpE3Util.getOrRefreshToken(aapsLogger, prefs) },
+                onUnauthorized = { DmsAccessTokens.clear(prefs) }
             )
         }
         return deviceEvents

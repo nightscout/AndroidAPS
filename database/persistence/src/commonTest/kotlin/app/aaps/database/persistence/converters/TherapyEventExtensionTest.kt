@@ -20,7 +20,7 @@ internal class TherapyEventExtensionTest {
         ids = IDs(
             nightscoutSystemId = "sys-1",
             nightscoutId = "ns-123",
-            pumpType = null,                   // keep null to avoid PumpType coupling
+            pumpType = null,                   // keep null to keep the pump out of this test
             pumpSerial = "serial-9",
             temporaryId = 66L,
             pumpId = 55L,

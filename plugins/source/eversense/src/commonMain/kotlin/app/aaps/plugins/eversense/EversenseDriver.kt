@@ -21,6 +21,7 @@ import app.aaps.plugins.eversense.connection.closedByTransmitter
 import app.aaps.plugins.eversense.connection.reconnectWithoutTimers
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseSecurityType
+import app.aaps.plugins.eversense.exceptions.EversenseCalibrationUnconfirmedException
 import app.aaps.plugins.eversense.exceptions.EversenseLinkUnavailableException
 import app.aaps.plugins.eversense.exceptions.EversenseWriteException
 import app.aaps.plugins.eversense.models.EversenseSecureState
@@ -391,9 +392,9 @@ class EversenseDriver internal constructor(
 
     // ── Work on the ready link ──
 
-    /** Sends a finger-stick calibration. False when not connected or the transmitter did not take it. */
+    /** False if the calibration was not sent or was rejected. An unconfirmed write is reported separately. */
     suspend fun sendCalibration(glucoseMgDl: Int, timestampMs: Long = PacketTime.nowMillis()): Boolean = try {
-        withReadySession(OPERATION_TIMEOUT) {
+        withReadySession(OPERATION_TIMEOUT, queueTimeoutOnly = true) {
             if (is365) {
                 val result = writePacket<SetBloodGlucosePointPacket365.Response>(SetBloodGlucosePointPacket365(glucoseMgDl, timestampMs))
                 if (!result.usedForCalibration) {
@@ -445,6 +446,7 @@ class EversenseDriver internal constructor(
             true
         }
     } catch (e: EversenseWriteException) {
+        if (e.mayHaveReachedTransmitter) throw EversenseCalibrationUnconfirmedException(e.message)
         aapsLogger.error(LTag.BGSOURCE, "Failed to send calibration: $e")
         false
     }

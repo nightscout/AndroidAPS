@@ -204,7 +204,12 @@ interface O5PodStateManager {
         val bolusCancelHistoryId: Long? = null,
         /** Ordinary bolus pulses already included in [cumulativeBolusPulsesDelivered].
          *  Saved with each status; completion adds only the remainder. Older files start at zero. */
-        val accountedBolusPulses: Int = 0
+        val accountedBolusPulses: Int = 0,
+        /**
+         * True when the answer to this command was the fault of the pod: the pod did not take the command. Else null, which
+         * is not stored. See [countersReset].
+         */
+        val answeredWithFault: Boolean? = null
     ) {
 
         /** Whether this command is the last programming command the pod took. The pod gives 4 bits of the number, so a
@@ -249,6 +254,18 @@ interface O5PodStateManager {
 
     val isActivationCompleted: Boolean
         get() = activationProgress == ActivationProgress.COMPLETED
+
+    /**
+     * The pod stopped with a fault and started its counters again. It then reports 0 pulses, and a pod that was activated
+     * has counted its priming, so it cannot report 0 in another way. Seen on a real Dash pod (nightscout/Trio#1259), and
+     * described for Omnipod 5 pods (LoopKit/pod#32).
+     *
+     * The sequence number of the last programming command and the bolus pulses that are left say nothing any more. For a
+     * bolus that is not settled, AAPS counts the whole amount: insulin that was given and is not counted is the worse
+     * mistake.
+     */
+    val countersReset: Boolean
+        get() = isPodKaput && isActivationCompleted && totalPulsesDelivered?.toInt() == 0
 
     val isSuspended: Boolean
         get() = deliveryStatus?.equals(DeliveryStatus.SUSPENDED) == true

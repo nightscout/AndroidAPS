@@ -1,7 +1,8 @@
 package app.aaps.shared.tests
 
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.profile.EffectiveProfile
@@ -40,7 +41,7 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
 
     val baseBasal = 0.0
     // Filled for its own pump type, so a test reads the values of a pump that exists.
-    override var pumpDescription = PumpDescription().fillFor(PumpType.GENERIC_AAPS)
+    override var pumpDescription = PumpDescription().fillFor(GenericPump)
 
     /** Whether the pump is set up (paired). An unpair makes it false. */
     var configured = true
@@ -121,7 +122,7 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
     override suspend fun setExtendedBolus(insulin: Double, durationInMinutes: Int): PumpEnactResult = PumpEnactResultObject(rh).success(true)
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult = PumpEnactResultObject(rh).success(true)
     override suspend fun cancelExtendedBolus(): PumpEnactResult = PumpEnactResultObject(rh).success(true)
-    override fun model(): PumpType = PumpType.GENERIC_AAPS
+    override fun model(): PumpModel = GenericPump
     override fun serialNumber(): String = "1"
     override val logSources: List<LogSource> = emptyList()
     override fun pumpSpecificShortStatus(veryShort: Boolean): String = "Virtual Pump"

@@ -1,6 +1,6 @@
 package app.aaps.plugins.automation.triggers
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.plugins.automation.asJsonObject
 import app.aaps.plugins.automation.elements.Comparator
 import app.aaps.shared.tests.TestPatchPump
@@ -16,7 +16,7 @@ import org.skyscreamer.jsonassert.JSONAssert
 class TriggerPumpBatteryLevelTest : TriggerTestBase() {
 
     @Test fun shouldRunTest() = runTest {
-        whenever(pumpPluginWithConcentration.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pumpPluginWithConcentration.model()).thenReturn(GenericPump)
         doCallRealMethod().whenever(pumpPluginWithConcentration).reportsBatteryLevel()
         whenever(pumpPluginWithConcentration.batteryLevel).thenReturn(MutableStateFlow(6))
         var t: TriggerPumpBatteryLevel = TriggerPumpBatteryLevel(triggerDeps).setValue(1.0).comparator(Comparator.Compare.IS_EQUAL)
@@ -40,7 +40,7 @@ class TriggerPumpBatteryLevelTest : TriggerTestBase() {
     @Test fun shouldRunBatteryLevelSupport() = runTest {
         // The default: the pump type says whether the level is real. The do-form, because the real method calls model().
         doCallRealMethod().whenever(pumpPluginWithConcentration).reportsBatteryLevel()
-        whenever(pumpPluginWithConcentration.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pumpPluginWithConcentration.model()).thenReturn(GenericPump)
         whenever(pumpPluginWithConcentration.batteryLevel).thenReturn(MutableStateFlow(6))
         val t: TriggerPumpBatteryLevel = TriggerPumpBatteryLevel(triggerDeps).setValue(6.0).comparator(Comparator.Compare.IS_EQUAL)
         assertThat(t.shouldRun()).isTrue()
