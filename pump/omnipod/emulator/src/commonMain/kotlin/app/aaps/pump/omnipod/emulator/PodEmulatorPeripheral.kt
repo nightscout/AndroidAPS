@@ -104,7 +104,7 @@ class PodEmulatorPeripheral(
     }
 
     private fun o5Status(): Int =
-        if (emulator.wantsAttention()) BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION else BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_NORMAL
+        if (emulator.hasFault()) BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION else BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_NORMAL
 
     override suspend fun onConnect(link: PeripheralLink): Boolean {
         if (!reachable(emulator.state)) return false

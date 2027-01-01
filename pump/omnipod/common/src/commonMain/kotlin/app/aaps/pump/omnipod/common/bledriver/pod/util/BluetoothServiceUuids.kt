@@ -41,11 +41,15 @@ object BluetoothServiceUuids {
     /**
      * The last byte of the O5 advertisement UUID of a pod that has something to report. Seen on a paired pod that stopped
      * with a blockage (firmware 9.0.2, 2026-12-31), on a paired pod that stopped at 80 hours (public report in pull request
-     * 2545 of LoopKit Loop), and on a new pod with an active alert (pull request 204 of loopandlearn OmnipodKit).
+     * 2545 of LoopKit Loop), and on one new pod with an active alert (pull request 204 of loopandlearn OmnipodKit). In that
+     * same pull request, three other new pods with the same alert advertised [O5_ADVERTISEMENT_STATUS_NORMAL].
      */
     const val O5_ADVERTISEMENT_STATUS_ATTENTION = 2
 
-    /** The meaning of 1 and 3 is not known. The official app looks for all four, see pull request 204 of loopandlearn OmnipodKit. */
+    /**
+     * The meaning of 1 and 3 is not known. The official app looks for all four, for a new pod and for a paired one, as
+     * reported in pull request 204 of loopandlearn OmnipodKit.
+     */
     private val O5_ADVERTISEMENT_STATUSES = 0..3
 
     /** Builds the O5 advertisement UUID with the PDM id [pdmId], or [O5_UNPAIRED_PDM_ID] for a new pod, and [status] as its last byte. */
@@ -54,7 +58,7 @@ object BluetoothServiceUuids {
 
     /**
      * Every UUID that an O5 pod with this PDM id can advertise, one for each status. A scan needs them all: with only one
-     * it does not find a pod that has an alert or a fault.
+     * it does not find a pod that advertises another status, such as a pod with a fault.
      */
     fun o5AdvertisementUuidsForPdmId(pdmId: Long): List<String> = O5_ADVERTISEMENT_STATUSES.map { o5AdvertisementUuidForPdmId(pdmId, it) }
 
