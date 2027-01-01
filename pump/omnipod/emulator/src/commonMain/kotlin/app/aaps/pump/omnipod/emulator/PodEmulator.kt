@@ -707,9 +707,13 @@ class PodEmulator(
      * status. It takes no alert setting and no bolus. It answers them
      * with the alarm status, which has no fault code. The alert of slot 7 is active, also when the driver did not program it.
      *
+     * A real new Omnipod 5 pod that was filled about 12 hours before (firmware 6.0.0, public log in pull request 204 of
+     * loopandlearn OmnipodKit, November 2026) could still be paired. It answered the version command with this pod status, and
+     * its alert of slot 7 was active. That app then stopped, so the other answers of an Omnipod 5 pod are UNVERIFIED.
+     *
      * UNVERIFIED: when it starts. Here it starts when the timer of slot 7 ends before the pod runs (the driver sets it to
      * 5 minutes and then 55), and with [waitTooLongWithActivation]. A real pod also has a limit before it is paired.
-     * UNVERIFIED too: the deactivation of such a pod, and everything of it for an Omnipod 5 pod.
+     * UNVERIFIED too: the deactivation of such a pod.
      */
     private fun exceedActivationTime() {
         val s = state
