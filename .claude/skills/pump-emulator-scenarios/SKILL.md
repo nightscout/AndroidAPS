@@ -53,6 +53,10 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`. The app start, the app
   same fault (`EmulatorRfcommTransportTest`), and its link now does the same. A DanaR v2 scenario failed in CircleCI
   43254 and 43405 with a temp basal record missing, which fits this fault, but was not proven: the CI log left the
   history packets out then. It keeps them now, so look at their order when a record is missing.
+- What the pump sends by itself is made and queued under one lock, the same one that handles a request. The Medtrum emulator
+  made the report of a bolus step under its lock and queued it after that. A stop that came in between was reported before
+  the step, and a unit test failed now and then (CI, 2027-01-01). To test it, let the sink of the reports wait 200 ms and
+  send the stop meanwhile (`MedtrumPumpSideTest.aStopDuringTheReportOfAStepIsReportedAfterIt`).
 - A record gets the time when the pump does the thing, never a time ahead. A thing the real pump does a moment later
   is a delayed action in the emulator (shorter at FAST speed), and the scenario waits for it. The Diaconn battery change
   wrote its temp basal stop at once with a time 13 s ahead, as a real G8 stops it 13 s after the reset. AAPS then had a
