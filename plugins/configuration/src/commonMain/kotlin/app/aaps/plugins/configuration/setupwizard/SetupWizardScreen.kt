@@ -126,7 +126,7 @@ fun SetupWizardScreen(
     @Suppress("UNUSED_EXPRESSION") updateTick
 
     // Calculate visible screens off the main thread. Some screen visibility predicates do blocking
-    // I/O (e.g. reading/parsing exported preference files, runBlocking profile lookups) which would
+    // I/O (e.g. reading/parsing exported preference files) which would
     // otherwise stall composition and trigger an ANR. Until the first async pass completes, all
     // screens are treated as visible; the previous result is retained across recomputations.
     val visibleScreens by produceState(initialValue = screens, screens, updateTick) {
@@ -165,9 +165,12 @@ fun SetupWizardScreen(
     val currentScreen = screens.getOrNull(currentPage)
     val isFirstPage = currentPage == 0
     val isLastPage = currentPage == nextPage()
-    val canProceed = currentScreen?.let { screen ->
-        screen.validator == null || screen.validator?.invoke() == true || screen.skippable
-    } ?: false
+    // The screen whose check passed, not a plain true: after "Next" the answer of the page before is still here until the
+    // check of the new page is done, and it must not open the way past that page.
+    val passedScreen by produceState<SWScreen?>(initialValue = null, currentScreen, updateTick, visibleScreens) {
+        value = currentScreen?.takeIf { it.validator?.invoke() != false }
+    }
+    val canProceed = currentScreen != null && (currentScreen.validator == null || currentScreen.skippable || passedScreen === currentScreen)
 
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),

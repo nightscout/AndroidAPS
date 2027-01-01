@@ -94,7 +94,7 @@ class ActionProfileSwitchPercent(
         return this
     }
 
-    override fun isValid(): Boolean =
+    override suspend fun isValid(): Boolean =
         pct.value >= InputPercent.MIN &&
             pct.value <= InputPercent.MAX &&
             duration.value > 0

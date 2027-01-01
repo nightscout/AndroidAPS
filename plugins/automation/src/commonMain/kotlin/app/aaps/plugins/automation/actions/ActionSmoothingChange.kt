@@ -80,7 +80,7 @@ class ActionSmoothingChange(
         return this
     }
 
-    override fun isValid(): Boolean = resolvePlugin() != null
+    override suspend fun isValid(): Boolean = resolvePlugin() != null
 
     private fun resolvePlugin(): PluginBase? =
         activePlugin.getSpecificPluginsList(PluginType.SMOOTHING).firstOrNull { it.pluginId == smoothingPlugin.value }

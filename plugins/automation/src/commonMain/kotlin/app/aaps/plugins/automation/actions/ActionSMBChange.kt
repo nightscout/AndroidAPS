@@ -53,5 +53,5 @@ class ActionSMBChange(
         return this
     }
 
-    override fun isValid(): Boolean = true
+    override suspend fun isValid(): Boolean = true
 }
