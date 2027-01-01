@@ -255,8 +255,7 @@ class ConfigBuilderImpl(
             plugin.getType() == PluginType.PUMP && plugin.name != rh.gs(CoreUiStrings.virtual_pump) -> {
                 val allowHardwarePump = preferences.get(BooleanNonKey.AllowHardwarePump)
                 if (allowHardwarePump) {
-                    performPluginSwitch(plugin, enabled, type)
-                    pumpSync.connectNewPump()
+                    switchPump(plugin, enabled, type)
                     null
                 } else {
                     rh.gs(ConfigurationStrings.allow_hardware_pump_text)
@@ -264,8 +263,7 @@ class ConfigBuilderImpl(
             }
 
             plugin.getType() == PluginType.PUMP                                                                 -> {
-                performPluginSwitch(plugin, enabled, type)
-                pumpSync.connectNewPump()
+                switchPump(plugin, enabled, type)
                 null
             }
 
@@ -276,9 +274,18 @@ class ConfigBuilderImpl(
         }
     }
 
-    override fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType) {
-        performPluginSwitch(plugin, enabled, type)
+    /**
+     * AAPS forgets the old pump before the new driver starts. A driver can write a record while it starts, as the note of
+     * an alert. With the old pump still registered, that record was refused and the user was told that data comes from a
+     * different pump.
+     */
+    private fun switchPump(plugin: PluginBase, enabled: Boolean, type: PluginType) {
         pumpSync.connectNewPump()
+        performPluginSwitch(plugin, enabled, type)
+    }
+
+    override fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType) {
+        switchPump(plugin, enabled, type)
         preferences.put(BooleanNonKey.AllowHardwarePump, true)
         scope.launch {
             uel.log(
