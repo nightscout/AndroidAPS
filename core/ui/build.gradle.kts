@@ -86,6 +86,14 @@ kotlin {
             }
         }
 
+        // Compose UI tests that run on iOS. A dialog is built in another way there than on Android, so a
+        // test in androidHostTest can pass while the dialog is wrong on an iPhone.
+        iosTest {
+            dependencies {
+                implementation(libs.jetbrains.compose.ui.test)
+            }
+        }
+
         // Hand written rather than taken from test-module-dependencies and
         // compose-test-module-dependencies, because both convention plugins apply
         // com.android.library and so cannot be used here.

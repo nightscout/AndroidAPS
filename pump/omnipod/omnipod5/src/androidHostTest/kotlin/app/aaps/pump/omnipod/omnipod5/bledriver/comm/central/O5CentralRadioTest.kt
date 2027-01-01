@@ -24,8 +24,8 @@ import org.mockito.kotlin.mock
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The scan of the Omnipod 5 driver for a new pod, [O5CentralRadio.scanForNewPod], against devices of a central with no
- * radio. Each device only advertises. The ids are those of real pods: a new Omnipod 5 pod advertises one long id with
+ * The scans of the Omnipod 5 driver for a new pod, [O5CentralRadio.scanForNewPod], and for the paired pod,
+ * [O5CentralRadio.scanForPairedPod], against devices of a central with no radio. Each device only advertises. The ids are those of real pods: a new Omnipod 5 pod advertises one long id with
  * `fffffffe` in the place of the controller's id (firmware 9.0.3, 2026-12-11).
  */
 class O5CentralRadioTest {
@@ -51,13 +51,35 @@ class O5CentralRadioTest {
         override suspend fun onWrite(link: PeripheralLink, characteristic: CharacteristicId, data: ByteArray, type: WriteType): BleResult<Unit>? = null
     }
 
-    private fun newPod(address: String) = AdvertisingDevice(address, listOf(BluetoothServiceUuids.O5_UNPAIRED_ADVERTISEMENT_UUID))
+    private fun newPod(address: String, status: Int = 0) =
+        AdvertisingDevice(address, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(BluetoothServiceUuids.O5_UNPAIRED_PDM_ID, status)))
 
     @Test
     fun `the one new pod in range is found`() {
         central.add(newPod(ADDRESS))
 
         assertThat(radio.scanForNewPod()).isEqualTo(ADDRESS)
+    }
+
+    /** A real new pod advertised status 2 (pull request 204 of loopandlearn OmnipodKit). */
+    @Test
+    fun `a new pod is found with each status`() {
+        for (status in 0..3) {
+            val pod = newPod(ADDRESS, status)
+            central.add(pod)
+
+            assertThat(radio.scanForNewPod()).isEqualTo(ADDRESS)
+            central.remove(pod.device)
+        }
+    }
+
+    /** A real paired pod with a fault advertised status 2 (public report in pull request 2545 of LoopKit Loop). */
+    @Test
+    fun `the paired pod is found when it has a fault, and the pod of another controller is not`() {
+        central.add(AdvertisingDevice(PAIRED_ADDRESS, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x0E0E0E00L, status = 2))))
+        central.add(AdvertisingDevice(OTHER_ADDRESS, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x0E0E0F00L, status = 2))))
+
+        assertThat(radio.scanForPairedPod(0x0E0E0E00L)).isEqualTo(PAIRED_ADDRESS)
     }
 
     @Test
@@ -84,6 +106,16 @@ class O5CentralRadioTest {
     fun `two new pods in range fail the scan, with both addresses`() {
         central.add(newPod(ADDRESS))
         central.add(newPod(SECOND_ADDRESS))
+
+        val failure = assertThrows(ScanFailFoundTooManyException::class.java) { radio.scanForNewPod() }
+
+        assertThat(failure.discoveredDevices.map { it.address }).containsExactly(ADDRESS, SECOND_ADDRESS)
+    }
+
+    @Test
+    fun `two new pods with a different status fail the scan too`() {
+        central.add(newPod(ADDRESS))
+        central.add(newPod(SECOND_ADDRESS, status = 2))
 
         val failure = assertThrows(ScanFailFoundTooManyException::class.java) { radio.scanForNewPod() }
 

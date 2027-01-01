@@ -340,6 +340,32 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         verifyNoInteractions(progress)
     }
 
+    /** AAPS shows the comment of a bolus only when it is not a success. */
+    @Test
+    fun `a bolus of a pod that reset is counted in full, and the user is told that it can be less`() = runBlocking<Unit> {
+        whenever(state.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(state.pulsesRemaining).thenReturn(null)
+        whenever(state.lastBolus).thenReturn(
+            OmnipodDashPodStateManager.LastBolus(
+                startTime = 0, requestedUnits = 0.1, bolusUnitsRemaining = 0.0, deliveryComplete = true, historyId = 1, bolusType = BolusType.DEFAULT
+            )
+        )
+        // The first status read after the bolus finds the reset.
+        whenever(manager.getStatus(any())).thenAnswer {
+            flow<PodEvent> {
+                whenever(state.isPodKaput).thenReturn(true)
+                whenever(state.countersReset).thenReturn(true)
+            }
+        }
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.1 })
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.001).of(0.1)
+        assertThat(result.comment).contains(rh.gs(OmnipodCommonStrings.omnipod_common_bolus_counted_in_full))
+    }
+
     /** As from the watch or another phone: the Stop comes while the pod gives a basal correction. */
     @Test
     fun `a stop during a basal correction does not stop the next bolus`() = runBlocking<Unit> {

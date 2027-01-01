@@ -24,6 +24,7 @@ import app.aaps.pump.common.PumpCommonStrings
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.equil.EquilStrings
+import app.aaps.pump.medtrum.MedtrumStrings
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.dash.OmnipodDashStrings
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
@@ -111,6 +112,7 @@ class IosStringOwnersTest {
             DanaStrings.danarspump,
             DiaconnStrings.diaconn_g8_pump,
             EquilStrings.equil_name,
+            MedtrumStrings.medtrum,
             OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod,
             OmnipodDashStrings.omnipod_dash_pump_description,
             Omnipod5Strings.omnipod_5_pump_description,

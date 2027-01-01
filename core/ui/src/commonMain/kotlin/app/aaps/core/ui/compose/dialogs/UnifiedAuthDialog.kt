@@ -9,10 +9,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
@@ -56,12 +54,7 @@ fun UnifiedAuthDialog(
     }
 
     val password = remember { TextFieldState() }
-    val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
 
     fun tryAuthenticate() {
         keyboardController?.hide()
@@ -99,7 +92,7 @@ fun UnifiedAuthDialog(
             PasswordTextField(
                 state = password,
                 label = stringResource(hintRes),
-                modifier = Modifier.focusRequester(focusRequester),
+                modifier = Modifier.focusRequester(rememberInitialFocusRequester()),
                 pinInput = pinInput,
                 onDone = { if (password.text.isNotBlank()) tryAuthenticate() }
             )

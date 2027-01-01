@@ -14,10 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
@@ -49,12 +47,7 @@ fun QueryAnyPasswordDialog(
     onCancel: () -> Unit
 ) {
     val password = remember { TextFieldState() }
-    val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
 
     fun confirm() {
         keyboardController?.hide()
@@ -103,7 +96,7 @@ fun QueryAnyPasswordDialog(
                 PasswordTextField(
                     state = password,
                     label = stringResource(CoreUiStrings.protection_password_hint),
-                    modifier = Modifier.focusRequester(focusRequester),
+                    modifier = Modifier.focusRequester(rememberInitialFocusRequester()),
                     errorText = errorMessage,
                     onDone = { if (password.text.isNotBlank()) confirm() }
                 )

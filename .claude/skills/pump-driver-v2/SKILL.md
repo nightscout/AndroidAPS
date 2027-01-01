@@ -15,9 +15,9 @@ of that file still has to meet:
 - **T1** with the date and the firmware of each real packet, and **R14**.
 - The R tests that each change touches, on a real pump.
 
-Six drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
-`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026), and Omnipod Dash and Omnipod 5 (December 2026,
-on the branch `o5`; the real-pod tests of the move are still owed). This skill is written from them. Each step names the Dana commits:
+Seven drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
+`e65ec50654`), Dana RS / Dana-i, Diaconn G8, Equil and Medtrum (December 2026), and Omnipod Dash and Omnipod 5 (December
+2026, on the branch `o5`; the real-pod tests of the move are still owed). This skill is written from them. Each step names the Dana commits:
 read them when a step is not clear. How to flip a module to KMP is in the `kmp-module-flip` skill, how to build an
 emulator and its scenarios is in the `pump-emulator-scenarios` skill. This skill does not repeat them.
 
@@ -166,6 +166,12 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   up by itself: Diaconn kept it for ever on firmware 3.58 ("permanent connection"), and its stop left it open (D1,
   D2). The unpair removes the phone's bond; with no app bonding (iOS) the screen tells the user to forget the pump in
   the Bluetooth settings.
+- **The unpair calls `PumpSync.connectNewPump()` before it changes the state of the driver.** A driver that writes "no
+  insulin runs" when its state changes writes it with the new serial. AAPS still knew the old pump then, so it refused the
+  record and showed the card "Data is coming from different pump". Medtrum left the call to the observer of the serial
+  setting, which came later (`MedtrumService.forgetBase`). The scenario of the unpair checks that there is no such card
+  (`checkNoCard(NotificationId.WRONG_PUMP_DATA)`). An unpair that a screen starts runs to its end (`NonCancellable`): a user
+  who leaves the screen at once otherwise stops it in the middle, with the link closed and the pump still paired.
 - **An unpair must work with Bluetooth off.** The Combo asked for its pump object first, and with Bluetooth off that throws.
   Nothing was deleted then, and the pump was paired again after an app start. Delete what the driver stored in each case,
   and let the next pairing remove a bond that Android still has. Test it: switch the Bluetooth of the phone off
@@ -368,6 +374,11 @@ real pump:
    (`BLECommonServiceTest`).
 5. Move them together (`8d058db1b1`). Register the driver per platform: `DanaRSRegistration`, included by
    `DanaRSAndroidRegistration` and later by `DanaRSIosRegistration`.
+   The registration also gives the pump models and the emulator switch of the driver (D13), as `EquilRegistration` does: a
+   `PumpModelCatalogue` with `XxxPumpModel.entries` and an `ExternalOptionCatalogue` with `XxxOptions.entries`. A catalogue
+   that registers itself with `@ContributesIntoSet` from commonMain puts the pump into the list of each platform, also of
+   one that has no driver for it. Look for this after a merge, too: Medtrum had it from `dev41` (2026-12-31). When the
+   limits of a pump change on purpose, change `app/src/testFull/resources/pump-limits.txt` in the same commit.
 6. The history database in shared code: Room for every target, suspend DAO calls (`5a90da2ee0`). Check on the real
    pump that the old records are still there after the update. When the database is in the driver's own module, as
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its
@@ -443,6 +454,36 @@ What still holds:
 - A pod runs 80 hours and cannot be paired again, so each new pairing costs a pod.
 - Never send a temp basal while another runs: it stopped a real Omnipod 5 pod for good (fault 0x31, 2026-12-16).
 
+What Medtrum found (December 2026, a real MD0201 base with firmware 1.74.52):
+
+- **A stored address stops working when Bluetooth was off.** A pump that is not bonded can have a random address.
+  Android learns the kind of the address from a scan, and forgets it when Bluetooth goes off. A connect to the stored
+  address then asks for a public address (`addr_type=public` in the log of the Bluetooth stack), gets no answer, and
+  each try ends at the time limit. The Bluetooth watchdog of the queue switches Bluetooth off and on, so it makes the
+  same fault. Forget the address when `central.adapterState` leaves `ON`, and find the pump by a scan
+  (`MedtrumConnection.allowLinks`). The emulated central knows every address, so the test needs a phone that forgets
+  (`MedtrumConnectionTest`). R10 finds it only when a command runs after Bluetooth is on again.
+- **A patch that was used before fails its prime.** Four primes with a reused patch ended with a patch fault. Such a
+  patch is still good for the wizard, the link and the fault alarm.
+- **Do the bolus tests first.** An old patch gave a low battery warning after 2 hours. From then on it took temp basals
+  and profiles, and refused each bolus. R2, R3 and R12 then need another patch.
+- **Check `PumpEnactResult.enacted` of a bolus.** The driver never set it, and no test looked at it.
+- **Give the driver its serial number in one form.** The plugin gave it in upper case and the records in lower case, and
+  `PumpSync` compares them as they are.
+- **Deactivate a real patch while it has a warning.** The message "I have stopped" still held the low battery warning. The
+  driver ended its alerts at "stopped", and the rest of the same message raised the alert again, for a patch that was
+  gone. The emulator had left the warnings out of that message, so no test showed it.
+- **A patch that fails before its activation must not ring.** The user is at the wizard then. A used patch rang three
+  times in the middle of the wizard: patch fault, patch restarted and a skipped record. AAPS has no patch number for it,
+  so the driver raises nothing for a patch without a number, and the wizard says what to do. A fault of the active patch
+  must still ring, also when its number comes after its state (`MedtrumPump.isDeadBeforeActivation`).
+- **A base can get another address when its power is off.** The list of the wizard then had the same base two times, and
+  the first address did not answer any more. Keep one row for each serial number, with its newest address, and look for
+  the base again after a connect that failed.
+- **A wizard dialog says what to do.** "Unexpected state: ERROR" was all that the user saw for a dead patch, a restarted
+  patch and a base out of range (`MedtrumPatchViewModel.errorFor`).
+- **Try a move by a script on a copy of the module first.** Compile the copy, then run the script on the real one.
+
 ## Real-pump tests per change
 
 | Change | Run on the real pump |
@@ -481,6 +522,10 @@ The rest can run from the phone over adb:
   minutes, and start the app: a stopped app gets no time broadcast, so the first link must find the pump clock off
   and set it. Do it in both directions with a temp basal running, and read the temp basal from the pump afterwards
   (the pump screen's Refresh). A real Equil kept its temp basal through a clock set both ways (2026-12-12).
+  A real Medtrum patch ends its temp basal at each clock set, and it moves the start in its record with the clock
+  (2026-12-30). After a clock set back, the entry in AAPS then starts later than the basal the patch gives, and an end
+  does not reach it. Look in AAPS for a temp basal that the pump does not run, also some minutes later, when the phone
+  clock has passed the start of that entry (`MedtrumPump.removeTempBasalsAhead`).
 - R12: `am force-stop` the app during the bolus and start it again, then check that the bolus has one record. The
   pump's record of the bolus end may come one link later.
 - Instrumented tests run only on a temporary emulator, never on the test phone: they clear the app's settings.
@@ -519,12 +564,29 @@ The rest can run from the phone over adb:
 - **Write down what was not tested,** in the acceptance exceptions: R14 only on the emulator, the iOS registration
   not run with a real pump.
 
+## Questions for a review of the link and the bolus
+
+A review of the Medtrum driver found these after all tests had passed (2026-12-30). Ask them for each driver, and write a
+test for each answer that is "no":
+
+- **A bolus with an unknown end, and then a new pump or patch.** The history of the new one says nothing about the old
+  bolus. Does AAPS go on counting all of it? The Medtrum driver took "no record" as "nothing was given" and set it to 0 U.
+- **A pump that says "the bolus runs" and gives nothing.** Does the command end? A new link that brings the same status
+  must not start the wait again without end.
+- **An answer that the driver can not read.** Does the command end at once, or does it wait for its whole time limit?
+- **A command that the pump refuses during the deactivation.** Is the history still read? It is the last time.
+- **A stop that ends later than its bolus.** The stop and the bolus are two coroutines. Does the bolus know at its end that
+  the user stopped it? The Medtrum stop marked it up to 100 ms too late, and a stopped bolus came back as failed, with an
+  alarm. Can a late stop mark or cancel the next bolus? Give each bolus a number, and let the stop check it.
+- **Two senders of one command.** The answer to the second cancel took the place of the answer to the first one.
+
+To test such an order, run one side on a slow dispatcher (`slowThread` in `MedtrumServiceTest`). A scenario meets it only
+by chance, and a pass then proves nothing.
+
 ## Drivers still on version 1
 
 Remove a line when its driver has moved.
 
-- **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
-  600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **EOPatch2** (`:pump:eopatch`): has a Bluetooth stack of its own on RxAndroidBle (`Patch`, `PatchScanner`,
   `PatchManagerExecutor`), not `BleTransport`, and RxJava throughout. It needs an emulator before anything moves.
 - **Medtronic and Omnipod Eros** talk to a RileyLink with Bluetooth code of their own (`:pump:rileylink`).

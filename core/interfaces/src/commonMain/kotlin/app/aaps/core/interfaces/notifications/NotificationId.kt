@@ -62,8 +62,6 @@ enum class NotificationId(
     // and the two cards removed each other.
     PUMP_TIMEZONE_UPDATE_FAILED(NORMAL, PUMP),
     BLUETOOTH_NOT_SUPPORTED(IMPORTANT, PUMP),
-    PUMP_WARNING(NORMAL, PUMP),
-    PUMP_SYNC_ERROR(NORMAL, PUMP),
     BASAL_VALUE_BELOW_MINIMUM(NORMAL, PUMP),
 
     // Pump — Combo
