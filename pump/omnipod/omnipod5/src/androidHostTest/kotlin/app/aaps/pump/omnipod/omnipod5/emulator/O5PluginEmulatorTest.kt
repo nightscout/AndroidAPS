@@ -457,7 +457,8 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
 
     /**
      * The driver stops at the first answer with this status, that of the version command. The pod has no id yet then.
-     * UNVERIFIED: that a real Omnipod 5 pod reports this status, and that it takes a deactivation before it has its id.
+     * A real Omnipod 5 pod gave this status in that answer, see `PodEmulator.exceedActivationTime`. UNVERIFIED: that it takes a
+     * deactivation before it has its id.
      */
     @Test
     fun `the activation of a pod that waited too long stops at once, and the pod is deactivated`() = runBlocking<Unit> {

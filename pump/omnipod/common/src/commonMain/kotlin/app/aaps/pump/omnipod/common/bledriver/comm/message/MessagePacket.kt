@@ -130,7 +130,9 @@ data class MessagePacket(
                 ackNumber = ackNumber,
                 source = Id(payload.copyOfRange(8, 12)),
                 destination = Id(payload.copyOfRange(12, 16)),
-                payload = payload.copyOfRange(16, payloadEnd)
+                payload = payload.copyOfRange(16, payloadEnd),
+                // Only a controller signs. The emulated pod reads the signature here.
+                signatureData = if (type == MessageType.ENCRYPTED_SIGNED && payload.size > payloadEnd) payload.copyOfRange(payloadEnd, payload.size) else null
             )
         }
     }

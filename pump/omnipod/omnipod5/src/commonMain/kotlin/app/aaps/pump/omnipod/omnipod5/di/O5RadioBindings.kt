@@ -6,8 +6,6 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
-import app.aaps.core.utils.crypto.EcdsaP256
-import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
@@ -77,7 +75,7 @@ object O5EmulatedPod {
         val central = EmulatedBleCentral(aapsLogger)
         val emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) { PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) }
         lateinit var pod: PodEmulatorPeripheral
-        pod = PodEmulatorPeripheral(emulator, aapsLogger, config, PodType.OMNIPOD_5) { old ->
+        pod = PodEmulatorPeripheral(emulator, aapsLogger, config, PodType.OMNIPOD_5, { O5RegistrationData.get(it)?.publicKey }) { old ->
             central.remove(old)
             central.add(pod)
         }
@@ -86,18 +84,23 @@ object O5EmulatedPod {
     }
 
     /**
-     * A pairing needs controller credentials, which a user imports from the vendor. The emulated pod checks none, so a
-     * key pair made here stands for them, with a controller id no real controller has. They are kept in memory only,
-     * are never stored and never leave the phone, and the vendor is never asked.
+     * A pairing needs controller credentials, which a user imports from the vendor. A made-up key pair stands for them, with
+     * a controller id no real controller has. They are kept in memory only, are never stored and never leave the phone, and
+     * the vendor is never asked.
+     *
+     * The key pair is always the same one. An emulated pod keeps the public key from its pairing, so a pod that lives on
+     * after an app start still knows the signature of the driver.
+     *
+     * When the user imported other credentials, the driver picks one of them at random for a new pod. The emulated pod then
+     * gets the public key of that one.
      */
     private fun installCredentials() {
         if (O5RegistrationData.contains(CONTROLLER_ID)) return
-        val keys = EcdsaP256.generate()
         O5RegistrationData.install(
             O5RegistrationData(
                 controllerId = CONTROLLER_ID,
-                privateKeyHex = keys.privateKey.toHex(),
-                publicKeyHex = keys.publicKey.toHex(),
+                privateKeyHex = CONTROLLER_PRIVATE_KEY,
+                publicKeyHex = CONTROLLER_PUBLIC_KEY,
                 // The emulated pod reads no certificate. Empty ones are valid input for the driver.
                 intermediateCABase64 = "",
                 tlsCertificateBase64 = ""
@@ -108,4 +111,12 @@ object O5EmulatedPod {
 
     /** Not the id of a real controller. The low two bits are zero, as the driver's pod ids are made from it. */
     private const val CONTROLLER_ID = 0x0E0E0E00L
+
+    /** The number 1: a valid P-256 key that everybody can see is no secret. */
+    private const val CONTROLLER_PRIVATE_KEY = "0000000000000000000000000000000000000000000000000000000000000001"
+
+    /** The public key of the number 1 is the base point of the P-256 curve (X and Y). */
+    private const val CONTROLLER_PUBLIC_KEY =
+        "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296" +
+            "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
 }
