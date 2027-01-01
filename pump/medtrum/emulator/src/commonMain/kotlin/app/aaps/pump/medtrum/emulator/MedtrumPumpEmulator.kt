@@ -48,7 +48,7 @@ class MedtrumPumpEmulator(val state: MedtrumPatchState = MedtrumPatchState.newBa
             lock.withLock { armTimers() }
         }
 
-    /** Gets the notifications the patch sends by itself. */
+    /** Gets the notifications the patch sends by itself. It is called under the [lock], so it only queues them. */
     @Volatile internal var notificationSink: ((ByteArray) -> Unit)? = null
 
     /**
@@ -57,7 +57,8 @@ class MedtrumPumpEmulator(val state: MedtrumPatchState = MedtrumPatchState.newBa
      */
     internal class Message(val isAnswer: Boolean, val data: ByteArray, val delayMs: Long, val beforeSubscribe: Boolean = false)
 
-    private val lock = AapsLock()
+    /** [MedtrumPumpSide] holds it too, from a request until its answer is queued: what the patch sends keeps its order. */
+    internal val lock = AapsLock()
 
     /** The patch's own work: the steps of a bolus and of the prime. Made before the init block, which starts a restored bolus. */
     private val timers = CoroutineScope(SupervisorJob() + aapsIoDispatcher + CoroutineExceptionHandler { _, e ->
@@ -581,15 +582,16 @@ class MedtrumPumpEmulator(val state: MedtrumPatchState = MedtrumPatchState.newBa
         }
     }
 
-    /** Runs [block] on the patch as it is now, and then sends the notifications that this gave. */
-    private fun <T> atNow(block: (Long) -> T): T {
-        val (result, notifications) = lock.withLock {
-            val now = nowMs()
-            settle(now)
-            block(now) to drain()
-        }
-        notifications.forEach { notificationSink?.invoke(it) }
-        return result
+    /**
+     * Runs [block] on the patch as it is now, and then sends the notifications that this gave. All under one lock: with the
+     * lock free in between, a stop of the bolus was reported before the step that came before it (CI, 2027-01-01).
+     */
+    private fun <T> atNow(block: (Long) -> T): T = lock.withLock {
+        val now = nowMs()
+        settle(now)
+        val result = block(now)
+        drain().forEach { notificationSink?.invoke(it) }
+        result
     }
 
     private fun drain(): List<ByteArray> = outbox.toList().also { outbox.clear() }

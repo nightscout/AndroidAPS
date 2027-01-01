@@ -15,14 +15,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -132,6 +135,33 @@ class DiaconnEmulatorPeripheralTest {
             assertEquals(listOf(0xB7, 0xE4), listOf(confirm.u8(1), result.u8(1)).toList())
             assertEquals(1, result.u8(4))
         }
+    }
+
+    /** As on a radio link: a progress report that the pump made before a stop never comes after the result of that stop. */
+    @Test
+    fun aStopDuringAProgressReportIsReportedAfterIt() = connected { link, incoming ->
+        pumpSide.pumpState.firmwareMajor = 3
+        pumpSide.pumpState.firmwareMinor = 53
+        val queue = assertNotNull(pumpSide.emulator.reportSink)
+        val progressMade = CompletableDeferred<Unit>()
+        val progressQueued = CompletableDeferred<Unit>()
+        pumpSide.emulator.reportSink = { report ->
+            // Time enough for the whole stop, if nothing holds it back
+            if (progressMade.complete(Unit)) runBlocking { delay(500) }
+            queue(report)
+            progressQueued.complete(Unit)
+        }
+        val bolusOtp = link.setting(incoming, 0x07) { u16(500) }.i32(5)
+        link.request(0x37) { u8(0x07).u32(bolusOtp.toLong()) }
+        withTimeout(5.seconds) { progressMade.await() }
+
+        val stopOtp = link.setting(incoming, 0x2B) { u8(0x07) }.i32(5)
+        link.request(0x37) { u8(0x2B).u32(stopOtp.toLong()) }
+
+        assertEquals(1, incoming.next(0xE4).u8(4))
+        withTimeout(5.seconds) { progressQueued.await() }
+        pumpSide.awaitPendingPackets()
+        assertNull(withTimeoutOrNull(300.milliseconds) { incoming.receive() })
     }
 
     @Test
