@@ -101,7 +101,7 @@ follows the `pump-driver-v2` skill.
 8. **Screen test** `<Pump>UiTest`: pairing, the history with a record the pump made, a setting saved and seen on the
    pump, System Back, unpairing. The shared treatment dialogs are not tested again.
 9. **Acceptance and CI.** Go through `_docs/PUMP_DRIVER_ACCEPTANCE.md`. Add the class to `part_seconds` once CI has
-   run it, run the full gate, push, and check CircleCI and the module's coverage on Codecov.
+   run it, run the checks of `CLAUDE.md`, push, and check CircleCI and the module's coverage on Codecov.
 
 ## Adding a pump
 
