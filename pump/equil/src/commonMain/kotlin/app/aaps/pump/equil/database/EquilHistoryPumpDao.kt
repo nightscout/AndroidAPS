@@ -18,4 +18,7 @@ abstract class EquilHistoryPumpDao {
     /** The stored record of the pump that the pump logged last, if it logged it at [since] or later; else null. */
     @Query("SELECT * from $TABLE_EQUIL_HISTORY_PUMP WHERE serialNumber=:serialNumber and eventTimestamp >= :since ORDER BY eventTimestamp DESC LIMIT 1")
     abstract suspend fun newestLoggedSince(serialNumber: String, since: Long): EquilHistoryPump?
+
+    @Query("DELETE FROM $TABLE_EQUIL_HISTORY_PUMP")
+    abstract suspend fun deleteAll()
 }

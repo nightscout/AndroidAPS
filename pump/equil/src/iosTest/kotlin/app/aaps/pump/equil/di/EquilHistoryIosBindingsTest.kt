@@ -89,6 +89,23 @@ class EquilHistoryIosBindingsTest {
         assertNull(dao.newestLoggedSince("a pump with no events", 0L))
     }
 
+    /** "Reset databases" empties both tables. New records are taken after it, and no old id is given again. */
+    @Test
+    fun aResetEmptiesBothTables() = runBlocking {
+        val database = open()
+        val records = database.historyRecordDao()
+        val events = database.historyPumpDao()
+        val oldId = records.insert(EquilHistoryRecord(EquilHistoryRecord.EventType.SET_BOLUS, 1_000L, SERIAL))
+        events.insert(pumpEvent(eventTimestamp = 1_000L, eventIndex = 10))
+
+        records.deleteAll()
+        events.deleteAll()
+
+        assertEquals(emptyList(), records.allSince(0L, 10_000L))
+        assertEquals(emptyList(), events.allFromByType(0L, 10_000L, SERIAL))
+        assertEquals(oldId + 1, records.insert(EquilHistoryRecord(EquilHistoryRecord.EventType.SET_BOLUS, 2_000L, SERIAL)))
+    }
+
     /** The records outlive the app: a second open of the same file reads what the first one wrote. */
     @Test
     fun theRecordsAreStillThereAfterTheDatabaseIsOpenedAgain() = runBlocking {
