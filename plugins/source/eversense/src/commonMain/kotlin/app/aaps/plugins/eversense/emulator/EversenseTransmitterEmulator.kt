@@ -53,6 +53,8 @@ class EversenseTransmitterEmulator(
     var lowGlucoseAlarm: Int = 65
     var highGlucoseAlarm: Int = 250
     var highGlucoseAlarmEnabled: Boolean = true
+    var doNotDisturb: Boolean = false
+    var highGlucoseSnoozeMinutes: Int = 30
 
     /** The raw placement signal of an E3; from 903 up the driver calls it excellent */
     var signalRaw: Int = 950

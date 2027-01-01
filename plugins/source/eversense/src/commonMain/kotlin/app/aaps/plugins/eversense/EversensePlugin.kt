@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -33,7 +34,10 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
+import app.aaps.core.keys.interfaces.withCompose
+import app.aaps.core.ui.compose.ComposeScreenContent
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.preference.withNavigation
 import app.aaps.plugins.eversense.alerts.EversenseAlertKind
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.cloud.Eversense365CloudSync
@@ -43,7 +47,10 @@ import app.aaps.plugins.eversense.di.EversenseCentral
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseType
+import app.aaps.plugins.eversense.exceptions.EversenseCalibrationUnconfirmedException
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
+import app.aaps.plugins.eversense.keys.EversenseCalibrationAction.Calibrate
+import app.aaps.plugins.eversense.keys.EversensePlacementAction.PlaceTransmitter
 import app.aaps.core.keys.interfaces.withClick
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
 import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
@@ -51,10 +58,12 @@ import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.pairing.EversensePairing
+import app.aaps.plugins.eversense.placement.EversensePlacementPreferencesScreen
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.ui.EversenseComposeContent
 import app.aaps.plugins.eversense.ui.IcPluginEversense
+import app.aaps.plugins.eversense.util.DmsAccessTokens
 import app.aaps.plugins.eversense.util.DmsHttpClient
 import app.aaps.plugins.eversense.util.EversenseHttpE3Util
 import app.aaps.plugins.eversense.util.StorageKeys
@@ -119,7 +128,7 @@ class EversensePlugin(
         .preferencesVisibleInSimpleMode(false)
         .description(EversenseStrings.description_source_eversense),
     // The account action opens a form; the login and transmitter are stored separately by the driver.
-    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + UploadNow,
+    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + listOf(UploadNow, Calibrate, PlaceTransmitter),
     aapsLogger, rh, preferences, config, notificationManager
 ), CgmDriver, EversenseWatcher {
 
@@ -348,7 +357,13 @@ class EversensePlugin(
                 return@withContext rh.gs(EversenseStrings.eversense_calibration_failed)
             }
         }
-        val success = eversense.sendCalibration(value)
+        val success = try {
+            eversense.sendCalibration(value)
+        } catch (e: EversenseCalibrationUnconfirmedException) {
+            aapsLogger.warn(LTag.BGSOURCE, "Eversense calibration not confirmed: ${e.message}")
+            eversense.triggerFullSync(force = true)
+            return@withContext rh.gs(EversenseStrings.eversense_calibration_unconfirmed)
+        }
         aapsLogger.info(LTag.BGSOURCE, "Eversense calibration result: $success")
         if (!success) return@withContext rh.gs(EversenseStrings.eversense_calibration_failed)
         // A BG check at the time of sending, as a source that reports its calibrations stores them: it shows on the
@@ -404,12 +419,17 @@ class EversensePlugin(
         } else current.cloudUploader.flush(force = true)
     }
 
-    // Pairing, status, calibration, placement and the account are on the plugin's own screen (EversenseComposeContent),
-    // opened from Manage as a pump's screen is. These settings hold only the cloud upload.
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "eversense_settings",
         title = EversenseStrings.source_eversense,
-        items = listOf(EversenseBooleanKey.EversenseCloudUploadEnabled, UploadNow.withClick(::requestCloudSync)),
+        items = listOfNotNull(
+            EversenseBooleanKey.EversenseCloudUploadEnabled,
+            UploadNow.withClick(::requestCloudSync),
+            Calibrate.withNavigation(ElementType.CALIBRATION, available = ::isEnabled),
+            PlaceTransmitter.takeIf { isEnabled() }?.withCompose(ComposeScreenContent { onBack ->
+                EversensePlacementPreferencesScreen(onBack)
+            })
+        ),
         icon = pluginDescription.icon
     )
 
@@ -706,7 +726,8 @@ class EversensePlugin(
                 aapsLogger,
                 config.VERSION_NAME,
                 careBaseUrl = { EversenseHttpE3Util.careBaseUrl(prefs) },
-                getToken = { EversenseHttpE3Util.getOrRefreshToken(aapsLogger, prefs) }
+                getToken = { EversenseHttpE3Util.getOrRefreshToken(aapsLogger, prefs) },
+                onUnauthorized = { DmsAccessTokens.clear(prefs) }
             )
         }
         return deviceEvents

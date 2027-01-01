@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,7 +34,9 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.ToolbarConfig
+import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.eversense.EversenseStrings
 import app.aaps.plugins.eversense.enums.SignalStrength
@@ -49,18 +52,13 @@ internal fun EversensePlacementScreen(
     setToolbarConfig: (ToolbarConfig) -> Unit,
     onClose: () -> Unit
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val title = stringResource(EversenseStrings.eversense_placement_title)
 
     DisposableEffect(title) {
         setToolbarConfig(
             ToolbarConfig(
                 title = title,
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
-                    }
-                },
+                navigationIcon = { PlacementBackButton(onClose) },
                 actions = {}
             )
         )
@@ -71,6 +69,34 @@ internal fun EversensePlacementScreen(
         isBackEnabled = true,
         onBackCompleted = onClose
     )
+    EversensePlacementGuide(viewModel)
+}
+
+@Composable
+internal fun EversensePlacementPreferencesScreen(onBack: () -> Unit) {
+    val viewModel = metroViewModel<EversensePlacementViewModel>()
+    Scaffold(
+        topBar = {
+            AapsTopAppBar(
+                title = { Text(stringResource(EversenseStrings.eversense_placement_title)) },
+                navigationIcon = { PlacementBackButton(onBack) }
+            )
+        }
+    ) { padding ->
+        Box(Modifier.padding(padding)) { EversensePlacementGuide(viewModel) }
+    }
+}
+
+@Composable
+private fun PlacementBackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
+    }
+}
+
+@Composable
+private fun EversensePlacementGuide(viewModel: EversensePlacementViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Diagnostic mode only while the guide is on screen: not in the background, not after it closes
     LifecycleResumeEffect(viewModel) {
         viewModel.resume()

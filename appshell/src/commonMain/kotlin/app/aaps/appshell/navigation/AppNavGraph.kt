@@ -190,10 +190,7 @@ fun NavGraphBuilder.appNavGraph(
      */
     overview: (@Composable () -> Unit)? = null,
 ) {
-    // Walked once, here, rather than on every navigation: this builder runs once when the graph is
-    // assembled, which is where the Android implementation's `by lazy` field effectively put it.
-    val pluginScreenDefs = activePlugin.getPluginsList()
-        .mapNotNull { it.getPreferenceScreenContent() as? PreferenceSubScreenDef }
+    val navigateFromPreferences = { request: NavigationRequest -> onNavigationRequest(request, navController) }
 
     overview?.let { content ->
         composable(AppRoute.Main.route) { content() }
@@ -552,14 +549,16 @@ fun NavGraphBuilder.appNavGraph(
     }
 
     composable(AppRoute.Preferences.route) {
-        AllPreferencesScreen(
-            activePlugin = activePlugin,
-            rh = rh,
-            builtInSearchables = builtInSearchables,
-            configBuilder = configBuilder,
-            onBackClick = { navController.safePopBackStack() },
-            onOpenSimpleMode = openSimpleMode
-        )
+        CompositionLocalProvider(LocalPluginNavigationRequest provides navigateFromPreferences) {
+            AllPreferencesScreen(
+                activePlugin = activePlugin,
+                rh = rh,
+                builtInSearchables = builtInSearchables,
+                configBuilder = configBuilder,
+                onBackClick = { navController.safePopBackStack() },
+                onOpenSimpleMode = openSimpleMode
+            )
+        }
     }
 
     composable(
@@ -716,12 +715,14 @@ fun NavGraphBuilder.appNavGraph(
             it::class.simpleName == pluginKey
         }
         if (plugin != null) {
-            PluginPreferencesScreen(
-                plugin = plugin,
-                visibilityContext = visibilityContext,
-                onBackClick = { navController.safePopBackStack() },
-                onOpenSimpleMode = openSimpleMode
-            )
+            CompositionLocalProvider(LocalPluginNavigationRequest provides navigateFromPreferences) {
+                PluginPreferencesScreen(
+                    plugin = plugin,
+                    visibilityContext = visibilityContext,
+                    onBackClick = { navController.safePopBackStack() },
+                    onOpenSimpleMode = openSimpleMode
+                )
+            }
         } else {
             NavigationErrorFallback(
                 rxBus = rxBus,
@@ -734,15 +735,22 @@ fun NavGraphBuilder.appNavGraph(
     composable(AppRoute.PreferenceScreen.route) { backStackEntry ->
         val screenKey = backStackEntry.stringArg("screenKey")
         val highlightKey = backStackEntry.stringArg("highlightKey")
-        val screenDef = screenKey?.let { key -> findPreferenceScreen(key, builtInSearchables, pluginScreenDefs) }
+        val screenDef = screenKey?.let { key ->
+            // Plugin preferences can gain or lose rows when the active plugin changes.
+            val pluginScreenDefs = activePlugin.getPluginsList().asSequence()
+                .mapNotNull { it.getPreferenceScreenContent() as? PreferenceSubScreenDef }
+            findPreferenceScreen(key, builtInSearchables, pluginScreenDefs.asIterable())
+        }
         if (screenDef != null) {
-            PreferenceScreenView(
-                screenDef = screenDef,
-                highlightKey = highlightKey,
-                onBackClick = { navController.safePopBackStack() },
-                // No link on the screen that holds the switch: it would open this screen again.
-                onOpenSimpleMode = openSimpleMode.takeUnless { screenDef.holdsSetting(BooleanKey.GeneralSimpleMode.key) }
-            )
+            CompositionLocalProvider(LocalPluginNavigationRequest provides navigateFromPreferences) {
+                PreferenceScreenView(
+                    screenDef = screenDef,
+                    highlightKey = highlightKey,
+                    onBackClick = { navController.safePopBackStack() },
+                    // No link on the screen that holds the switch: it would open this screen again.
+                    onOpenSimpleMode = openSimpleMode.takeUnless { screenDef.holdsSetting(BooleanKey.GeneralSimpleMode.key) }
+                )
+            }
         } else {
             NavigationErrorFallback(
                 rxBus = rxBus,
@@ -1051,7 +1059,7 @@ private fun NavBackStackEntry.intArgOrNull(key: String): Int? =
 internal fun findPreferenceScreen(
     key: String,
     builtInSearchables: SearchableProvider,
-    pluginScreenDefs: List<PreferenceSubScreenDef>
+    pluginScreenDefs: Iterable<PreferenceSubScreenDef>
 ): PreferenceSubScreenDef? {
     builtInSearchables.getSearchableItems().forEach { item ->
         if (item is SearchableItem.Category) {

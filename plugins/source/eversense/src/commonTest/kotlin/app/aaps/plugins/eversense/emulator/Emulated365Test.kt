@@ -9,6 +9,7 @@ import app.aaps.plugins.eversense.RecordingWatcher
 import app.aaps.plugins.eversense.advance
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.models.EversenseSecureState
+import app.aaps.plugins.eversense.packets.AlarmOptions365
 import app.aaps.plugins.eversense.packets.e365.LogType
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.util.EversenseCrypto365Util
@@ -221,6 +222,34 @@ class Emulated365Test {
         val enabled = requireNotNull(rig.driver.writeAlarmThresholds(confirmed, low = 75, high = 260, highEnabled = true))
         assertEquals(confirmed.copy(highEnabled = true), enabled)
         assertTrue(rig.transmitter.highGlucoseAlarmEnabled)
+    }
+
+    @Test fun highSnoozeAndDoNotDisturbAreWrittenAndReadBack() = run { rig ->
+        rig.driver.start()
+        advance(10_000)
+        val before = requireNotNull(rig.driver.readAlarmThresholds())
+        assertEquals(AlarmOptions365(doNotDisturb = false, highSnoozeMinutes = 30), before.options365)
+
+        val rejected = rig.driver.writeAlarmThresholds(
+            before, before.low, before.high, before.highEnabled, AlarmOptions365(doNotDisturb = true, highSnoozeMinutes = 16)
+        )
+        assertEquals(before, rejected)
+        assertEquals(false, rig.transmitter.doNotDisturb)
+        assertEquals(30, rig.transmitter.highGlucoseSnoozeMinutes)
+
+        val enabled = AlarmOptions365(doNotDisturb = true, highSnoozeMinutes = 180)
+        val confirmed = requireNotNull(rig.driver.writeAlarmThresholds(before, before.low, before.high, before.highEnabled, enabled))
+        assertEquals(before.copy(options365 = enabled), confirmed)
+        assertTrue(rig.transmitter.doNotDisturb)
+        assertEquals(180, rig.transmitter.highGlucoseSnoozeMinutes)
+
+        val disabled = AlarmOptions365(doNotDisturb = false, highSnoozeMinutes = 15)
+        assertEquals(
+            before.copy(options365 = disabled),
+            rig.driver.writeAlarmThresholds(confirmed, confirmed.low, confirmed.high, confirmed.highEnabled, disabled)
+        )
+        assertEquals(false, rig.transmitter.doNotDisturb)
+        assertEquals(15, rig.transmitter.highGlucoseSnoozeMinutes)
     }
 
     @Test fun aCalibrationReachesTheTransmitter() = run { rig ->

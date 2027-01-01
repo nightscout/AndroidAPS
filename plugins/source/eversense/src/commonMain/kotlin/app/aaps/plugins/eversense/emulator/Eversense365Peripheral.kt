@@ -194,10 +194,12 @@ class Eversense365Peripheral(
                 Eversense365Packets.ReadPing              -> response(Eversense365Packets.ReadResponseId, type)
                 Eversense365Packets.ReadSensorInformation -> sensorInformation()
                 Eversense365Packets.ReadPatientInformation -> response(Eversense365Packets.ReadResponseId, type, size = 68).also { body ->
+                    body[44] = if (transmitter.doNotDisturb) 1 else 0
                     BinaryFields.littleEndian(90, 2).copyInto(body, 47)
                     BinaryFields.littleEndian(180, 2).copyInto(body, 49)
                     body[59] = if (transmitter.highGlucoseAlarmEnabled) 1 else 0
                     BinaryFields.littleEndian(transmitter.highGlucoseAlarm.toLong(), 2).copyInto(body, 60)
+                    body[62] = transmitter.highGlucoseSnoozeMinutes.toByte()
                     BinaryFields.littleEndian(transmitter.lowGlucoseAlarm.toLong(), 2).copyInto(body, 63)
                 }
                 Eversense365Packets.ReadCalibrationInfo   -> calibrationInfo()
@@ -219,6 +221,16 @@ class Eversense365Peripheral(
                     // ts(sample) ts(now) glucose
                     transmitter.calibrate(BinaryFields.unsigned(plain.toUByteArray(), 18, 2).toInt())
                     response(Eversense365Packets.WriteResponseId, type, size = 3).also { it[2] = 1 }
+                }
+
+                Eversense365Packets.WriteVibrateMode -> {
+                    transmitter.doNotDisturb = plain[2].toInt() != 0
+                    response(Eversense365Packets.WriteResponseId, type)
+                }
+
+                Eversense365Packets.WriteHighGlucoseAlarmRepeat -> {
+                    transmitter.highGlucoseSnoozeMinutes = plain[2].toInt() and 0xff
+                    response(Eversense365Packets.WriteResponseId, type)
                 }
 
                 Eversense365Packets.WriteHighGlucoseAlarmEnable -> {
