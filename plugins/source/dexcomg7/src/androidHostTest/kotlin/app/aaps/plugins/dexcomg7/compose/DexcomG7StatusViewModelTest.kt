@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.dexcomg7.DexcomG7AlertRaiser
+import app.aaps.plugins.dexcomg7.DexcomG7CertsLoader
 import app.aaps.plugins.dexcomg7.DexcomG7AndroidHost
 import app.aaps.plugins.dexcomg7.DexcomG7Ingest
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
@@ -68,7 +69,7 @@ class DexcomG7StatusViewModelTest : TestBase() {
         whenever(dateUtil.now()).thenReturn(now)
         val host = DexcomG7AndroidHost(context, config, { EmulatedBleCentral() }) { error("the log is not read here") }
         plugin = DexcomG7Plugin(
-            rh, aapsLogger, preferences, config, notificationManager, host, persistenceLayer, activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
+            rh, aapsLogger, preferences, config, notificationManager, host, persistenceLayer, activePlugin, rxBus, mock<DexcomG7AlertRaiser>(), mock<DexcomG7CertsLoader>(),
         )
         viewModel = DexcomG7StatusViewModel(plugin, host, preferences, persistenceLayer, dateUtil, profileUtil, rh)
     }

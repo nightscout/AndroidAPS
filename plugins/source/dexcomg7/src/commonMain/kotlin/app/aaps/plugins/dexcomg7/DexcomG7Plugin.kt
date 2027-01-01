@@ -109,6 +109,7 @@ class DexcomG7Plugin(
     private val activePlugin: ActivePlugin,
     private val rxBus: RxBus,
     private val alertRaiser: DexcomG7AlertRaiser,
+    private val certsLoader: DexcomG7CertsLoader,
 ) : AbstractBgSourcePlugin(
     pluginDescription = PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -619,6 +620,10 @@ class DexcomG7Plugin(
         }
         watchStagingClock()
         ioScope()?.let { watchHandover.start(it) }
+        // Before a sensor asks: a running sensor can ask to be paired again, and then it is too late for a download.
+        ioScope()?.launch {
+            while (!certsLoader.load()) delay(CERTS_RETRY_MS)
+        }
     }
 
     override suspend fun onStop() {
@@ -1878,6 +1883,9 @@ class DexcomG7Plugin(
 
         /** How often [feed] is checked while the plugin runs, and the alerts with it. */
         private const val FEED_CHECK_MS = 60_000L
+
+        /** How long to wait after a download of the certificates that did not work. */
+        private const val CERTS_RETRY_MS = 60 * 60_000L
 
         /**
          * How far before the driver's own session start a therapy event may sit and still count as

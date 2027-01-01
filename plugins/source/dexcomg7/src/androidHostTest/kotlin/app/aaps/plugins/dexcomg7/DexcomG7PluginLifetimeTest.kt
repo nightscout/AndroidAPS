@@ -40,6 +40,7 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.atomic.AtomicInteger
@@ -66,6 +67,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
 
     @BeforeEach
     fun setup() = runTest {
+        whenever(certsLoader.load()).thenReturn(true)
         whenever(persistenceLayer.getBgReadingsDataFromTime(any(), any())).thenReturn(emptyList())
         driver = G7CgmDriverStub()
         host = FakeHost(driver)
@@ -73,10 +75,11 @@ class DexcomG7PluginLifetimeTest : TestBase() {
     }
 
     private val alertRaiser: DexcomG7AlertRaiser = mock()
+    private val certsLoader: DexcomG7CertsLoader = mock()
 
     private fun pluginWith(fakeHost: FakeHost) = DexcomG7Plugin(
         rh, AAPSLoggerTest(), preferences, config, notificationManager, fakeHost, persistenceLayer,
-        activePlugin, rxBus, alertRaiser,
+        activePlugin, rxBus, alertRaiser, certsLoader,
     )
 
     @Test
@@ -104,6 +107,18 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         // A lost link arms the reconnect watchdog: a coroutine that waits five minutes.
         plugin.onSession(up = false, reason = "link lost")
         assertThat(plugin.hasRunningWork()).isTrue()
+
+        plugin.onStop()
+
+        assertThat(plugin.hasRunningWork()).isFalse()
+    }
+
+    /** A running sensor can ask for the certificates at any time, so they are here before. */
+    @Test
+    fun `the start gets the certificates and onStop ends the wait for another try`() = runTest {
+        whenever(certsLoader.load()).thenReturn(false)
+        plugin.onStart()
+        verify(certsLoader, timeout(5_000)).load()
 
         plugin.onStop()
 
