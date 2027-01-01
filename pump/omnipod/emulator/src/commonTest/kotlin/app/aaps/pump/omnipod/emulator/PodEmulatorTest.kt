@@ -513,6 +513,31 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `an Omnipod 5 pod with a blockage during a bolus answers as a real one`() {
+        // The real pod of 2026-12-31 (firmware 9.0.2): a blockage after 81 of 400 pulses. The last 2 bytes differ for each pod.
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        val state = emulator.state
+        state.basalTimer = null
+        state.reservoirPulses = 2000
+        state.totalPulses = 68
+        state.activatedAt = clock - 21 * MINUTE - 30_000
+        assertTrue(emulator.stopNextBolusAt(4.05))
+        sequence = 10
+        send(bolus(20.0))
+
+        clock = state.activatedAt + 26 * MINUTE
+        val toStop = send(stop(StopDeliveryCommand.DeliveryType.BOLUS)) as AlarmStatusResponse
+        assertEquals("0216020d00013f0a009514001803ff001a0000580000", toStop.encoded.copyOf(22).toHexString())
+        assertEquals(4.05, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
+
+        clock = state.activatedAt + 31 * MINUTE
+        sequence = 15
+        val toDeactivation = send(deactivate()) as AlarmStatusResponse
+        assertEquals("0216020f00013f0f009514001803ff001f0000580000", toDeactivation.encoded.copyOf(22).toHexString())
+    }
+
+    @Test
     fun `an occlusion is a pod fault and every command gets the fault answer`() {
         activate()
         send(tempBasal(1.0, 30))

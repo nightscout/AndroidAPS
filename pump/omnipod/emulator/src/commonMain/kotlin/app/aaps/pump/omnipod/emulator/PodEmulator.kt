@@ -109,7 +109,8 @@ class PodEmulator(
 
     /**
      * A blockage during a bolus: the fault "occluded", with the pulses that were not given. As in a public fault report of a
-     * real Dash pod (firmware 4.10.0, LoopKit/Loop#1932): fault 0x14, 7 bolus pulses left. UNVERIFIED for an Omnipod 5 pod.
+     * real Dash pod (firmware 4.10.0, LoopKit/Loop#1932): fault 0x14, 7 bolus pulses left. A real Omnipod 5 pod (firmware
+     * 9.0.2, 2026-12-31) did the same with 319 pulses left. For its bytes see [alarmStatus].
      */
     fun stopNextBolusAt(units: Double): Boolean = lock.withLock {
         nextBolusFaultAtPulses = (units / PULSE_UNITS).roundToInt()
@@ -957,7 +958,9 @@ class PodEmulator(
      *   Dash pod. The two bytes change places at each answer, as on all pods that answered more than once.
      *
      * Byte 18 is 0 also for a blockage, and bit 0x10 of byte 19 says that a bolus ran when the fault came. Both come from
-     * public fault reports of Dash pods. UNVERIFIED for an Omnipod 5 pod: a fault during a bolus, and a blockage.
+     * public fault reports of Dash pods, and a real Omnipod 5 pod with a blockage during a bolus (firmware 9.0.2,
+     * 2026-12-31) had the same. That pod also had bit 0x40 in byte 19, which those Dash pods did not have: see
+     * [BLOCKAGE_ON_OMNIPOD_5].
      */
     private fun alarmStatus(): ByteArray {
         val s = state
@@ -976,12 +979,15 @@ class PodEmulator(
             .putShort(minutesSince(now()).toShort())
             .put(s.activeAlerts.toByte())
             .put(0.toByte())
-            .put((s.podStatusAtAlarm or (if (s.bolusAtAlarm) BOLUS_AT_ALARM else 0)).toByte())
+            .put((s.podStatusAtAlarm or (if (s.bolusAtAlarm) BOLUS_AT_ALARM else 0) or blockageBits()).toByte())
             .put(0.toByte()) // rssi and gain
             .put(0.toByte())
             .putShort(last.toShort())
             .array()
     }
+
+    private fun blockageBits(): Int =
+        if (productId == PRODUCT_ID_OMNIPOD_5 && state.alarmType == ALARM_OCCLUDED) BLOCKAGE_ON_OMNIPOD_5 else 0
 
     /**
      * Status page 1, as `PodInfoTriggeredAlertsResponse` reads it: for each of the 8 alert slots the pod minute at which
@@ -1164,6 +1170,12 @@ class PodEmulator(
 
         // See [alarmStatus].
         private const val BOLUS_AT_ALARM = 0x10
+
+        /**
+         * `AlarmStatusResponse` reads this bit as occlusion type 2. Seen on one real Omnipod 5 pod, with a blockage during a
+         * bolus (firmware 9.0.2, 2026-12-31). UNVERIFIED: that it is also set for a blockage with no bolus.
+         */
+        private const val BLOCKAGE_ON_OMNIPOD_5 = 0x40
 
         /** This bit was set in the answer of the real Dash pod of [resetWithFault]. */
         private const val RESET_AT_ALARM = 0x80
