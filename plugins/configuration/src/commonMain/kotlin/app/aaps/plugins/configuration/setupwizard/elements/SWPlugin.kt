@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.aaps.core.data.plugin.PluginType
@@ -27,6 +28,8 @@ import app.aaps.core.ui.compose.ConfigPluginUiModel
 import app.aaps.core.ui.compose.SelectionMode
 import app.aaps.core.ui.compose.stringResource
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 @Inject
 class SWPlugin(
@@ -62,7 +65,22 @@ class SWPlugin(
         var refreshTick by remember { mutableIntStateOf(0) }
         val plugins = remember(refreshTick) { activePlugin.getSpecificPluginsVisibleInList(pType) }
         var confirmationMessage by remember { mutableStateOf<String?>(null) }
-        var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+        var pendingAction by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+        var switching by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+
+        // One switch at a time: the list shows the old choice until the switch has ended.
+        fun switch(block: suspend () -> Unit) {
+            if (switching) return
+            switching = true
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    block()
+                } finally {
+                    switching = false
+                }
+            }
+        }
 
         pluginDescription?.let { Text(text = stringResource(it)) }
 
@@ -86,15 +104,17 @@ class SWPlugin(
                     plugin = model,
                     selectionMode = selectionMode,
                     onCardClick = {
-                        val message = configBuilder.requestPluginSwitch(plugin, !pluginEnabled, pType)
-                        if (message != null) {
-                            confirmationMessage = message
-                            pendingAction = {
-                                configBuilder.confirmPumpPluginSwitch(plugin, !pluginEnabled, pType)
+                        switch {
+                            val message = configBuilder.requestPluginSwitch(plugin, !pluginEnabled, pType)
+                            if (message != null) {
+                                confirmationMessage = message
+                                pendingAction = {
+                                    configBuilder.confirmPumpPluginSwitch(plugin, !pluginEnabled, pType)
+                                    refreshTick++
+                                }
+                            } else {
                                 refreshTick++
                             }
-                        } else {
-                            refreshTick++
                         }
                     },
                     onSettingsClick = { onPreferencesNavigate?.invoke(plugin::class.simpleName.orEmpty()) },
@@ -118,7 +138,7 @@ class SWPlugin(
                 text = { Text(message) },
                 confirmButton = {
                     TextButton(onClick = {
-                        pendingAction?.invoke()
+                        pendingAction?.let { switch(it) }
                         confirmationMessage = null
                         pendingAction = null
                     }) { Text(stringResource(CoreUiStrings.ok)) }

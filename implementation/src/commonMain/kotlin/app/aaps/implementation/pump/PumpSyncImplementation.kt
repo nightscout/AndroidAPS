@@ -41,6 +41,8 @@ import app.aaps.core.ui.CoreUiStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 @ContributesBinding(AppScope::class)
 @Inject
@@ -79,9 +81,9 @@ class PumpSyncImplementation(
         return profile
     }
 
-    override fun connectNewPump(endRunning: Boolean) {
+    override suspend fun connectNewPump(endRunning: Boolean) {
         if (endRunning) {
-            kotlinx.coroutines.runBlocking {
+            withContext(NonCancellable) {
                 // Ended with no pump end id: the pump did not stop them, AAPS stops counting them. When the same pump
                 // comes back with nothing in between, its start records put back their length (startInAaps).
                 expectedPumpState().temporaryBasal?.let {

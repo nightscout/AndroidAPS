@@ -250,7 +250,7 @@ class ConfigBuilderImpl(
         }
     }
 
-    override fun requestPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType): String? {
+    override suspend fun requestPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType): String? {
         return when {
             plugin.getType() == PluginType.PUMP && plugin.name != rh.gs(CoreUiStrings.virtual_pump) -> {
                 val allowHardwarePump = preferences.get(BooleanNonKey.AllowHardwarePump)
@@ -276,7 +276,7 @@ class ConfigBuilderImpl(
         }
     }
 
-    override fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType) {
+    override suspend fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType) {
         performPluginSwitch(plugin, enabled, type)
         pumpSync.connectNewPump()
         preferences.put(BooleanNonKey.AllowHardwarePump, true)

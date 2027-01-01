@@ -24,7 +24,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,7 +102,7 @@ internal class ConfigurationViewModelTest {
         assertThat(confirmation!!.fromName).isEqualTo("Virtual pump")
         assertThat(confirmation.toName).isEqualTo("Omnipod")
         // Nothing is switched until the user confirms.
-        verify(configBuilder, never()).requestPluginSwitch(any(), any(), any())
+        verifyBlocking(configBuilder, never()) { requestPluginSwitch(any(), any(), any()) }
     }
 
     @Test
@@ -117,7 +117,7 @@ internal class ConfigurationViewModelTest {
         sut.dismissPluginSwitchDialog()
 
         assertThat(sut.uiState.value.pluginSwitchConfirmation).isNull()
-        verify(configBuilder, never()).requestPluginSwitch(any(), any(), any())
+        verifyBlocking(configBuilder, never()) { requestPluginSwitch(any(), any(), any()) }
     }
 
     private fun plugins(vararg names: String): ArrayList<PluginBase> = ArrayList(names.map { name ->

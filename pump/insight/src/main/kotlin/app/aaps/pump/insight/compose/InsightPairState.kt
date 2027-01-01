@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Replaces the deleted [app.aaps.pump.insight.app_layer.activities.InsightPairingActivity]. Holds
@@ -149,7 +150,7 @@ internal class InsightPairState(
     }
 
     override fun onPumpPaired() {
-        pumpSync.connectNewPump()
+        runBlocking { pumpSync.connectNewPump() }
     }
 
     override fun onExceptionOccur(e: Exception?) {
