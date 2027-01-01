@@ -63,7 +63,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -521,7 +520,9 @@ class DiaconnG8Plugin(
         }
     }
 
-    override fun clearAllTables() = runBlocking { diaconnHistoryRecordDao.deleteAll() }
+    override suspend fun clearAllTables() {
+        diaconnHistoryRecordDao.deleteAll()
+    }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "diaconn_settings",

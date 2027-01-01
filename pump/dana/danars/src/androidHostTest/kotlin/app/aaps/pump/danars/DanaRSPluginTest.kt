@@ -452,7 +452,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
     }
 
     @Test
-    fun clearAllTablesEmptiesTheHistory() {
+    fun clearAllTablesEmptiesTheHistory() = runTest {
         danaRSPlugin.clearAllTables()
         verifyBlocking(danaHistoryRecordDao) { deleteAll() }
     }

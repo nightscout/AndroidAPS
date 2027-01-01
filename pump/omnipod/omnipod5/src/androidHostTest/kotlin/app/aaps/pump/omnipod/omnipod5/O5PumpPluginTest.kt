@@ -844,7 +844,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `database reset clears the O5 history through OwnDatabasePlugin`() {
+    fun `database reset clears the O5 history through OwnDatabasePlugin`() = runTest {
         val databasePlugin: OwnDatabasePlugin = plugin
         val dao = mock<HistoryRecordDao>()
         whenever(historyDatabase.historyRecordDao()).thenReturn(dao)

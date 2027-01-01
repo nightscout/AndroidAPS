@@ -2120,7 +2120,9 @@ class OmnipodDashPumpPlugin(
         )
     }
 
-    override fun clearAllTables() = runBlocking { historyRecordDao.deleteAll() }
+    override suspend fun clearAllTables() {
+        historyRecordDao.deleteAll()
+    }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "omnipod_dash_settings",

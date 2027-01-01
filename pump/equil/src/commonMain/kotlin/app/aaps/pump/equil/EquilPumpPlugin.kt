@@ -544,8 +544,8 @@ class EquilPumpPlugin(
             Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).time.toMillisecondOfDay().milliseconds
     }
 
-    /** Called on the IO dispatcher (`MaintenanceViewModel.resetDatabases`). Room on iOS has no clearAllTables of the database. */
-    override fun clearAllTables() = runBlocking {
+    /** Room on iOS has no clearAllTables of the database. */
+    override suspend fun clearAllTables() {
         equilHistoryRecordDao.deleteAll()
         equilHistoryPumpDao.deleteAll()
     }

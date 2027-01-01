@@ -1345,7 +1345,9 @@ class O5PumpPlugin(
         if (!podStateManager.isActivationCompleted) null
         else podStateManager.basalProgram?.hourlyRates()?.mapIndexed { hour, rate -> Profile.ProfileValue(T.hours(hour.toLong()).secs().toInt(), rate) }
 
-    override fun clearAllTables() = runBlocking { o5HistoryDatabase.historyRecordDao().deleteAll() }
+    override suspend fun clearAllTables() {
+        o5HistoryDatabase.historyRecordDao().deleteAll()
+    }
 
 
     private val _lastDataTime = MutableStateFlow(0L)

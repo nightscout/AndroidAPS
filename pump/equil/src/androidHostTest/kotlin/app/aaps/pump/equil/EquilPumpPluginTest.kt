@@ -87,7 +87,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
 
     /** Maintenance resets only the plugins that it finds as an [OwnDatabasePlugin]. Equil was none, and kept its history. */
     @Test
-    fun `a database reset clears both tables of the history`() {
+    fun `a database reset clears both tables of the history`() = runTest {
         val databasePlugin: OwnDatabasePlugin = equilPumpPlugin
 
         databasePlugin.clearAllTables()

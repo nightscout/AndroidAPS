@@ -1675,8 +1675,8 @@ class InsightPlugin(
         return true
     }
 
-    override fun clearAllTables() {
-        runBlocking { insightDatabase.clearAllTables() }
+    override suspend fun clearAllTables() {
+        insightDatabase.clearAllTables()
     }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(

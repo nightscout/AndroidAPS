@@ -19,6 +19,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -200,7 +201,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     /** The history goes through the DAO: Room on iOS has no clearAllTables of the database. */
     @Test
-    fun clearAllTablesEmptiesTheHistory() {
+    fun clearAllTablesEmptiesTheHistory() = runTest {
         diaconnG8Plugin.clearAllTables()
         verifyBlocking(diaconnHistoryRecordDao) { deleteAll() }
     }
