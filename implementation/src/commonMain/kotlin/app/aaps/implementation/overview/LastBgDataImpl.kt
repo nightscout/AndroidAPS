@@ -18,7 +18,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.runBlocking
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
@@ -32,28 +31,28 @@ class LastBgDataImpl(
     private val iobCobCalculator: IobCobCalculator
 ) : LastBgData {
 
-    override fun lastBg(): InMemoryGlucoseValue? =
+    override suspend fun lastBg(): InMemoryGlucoseValue? =
         iobCobCalculator.ads.bucketedData?.firstOrNull()
-            ?: runBlocking { persistenceLayer.getLastGlucoseValue() }?.let { InMemoryGlucoseValue.fromGv(it) }
+            ?: persistenceLayer.getLastGlucoseValue()?.let { InMemoryGlucoseValue.fromGv(it) }
 
-    override fun isLow(): Boolean =
+    override suspend fun isLow(): Boolean =
         lastBg()?.let { lastBg ->
             lastBg.valueToUnits(profileFunction.getUnits()) < preferences.get(UnitDoubleKey.OverviewLowMark)
         } == true
 
-    override fun isHigh(): Boolean =
+    override suspend fun isHigh(): Boolean =
         lastBg()?.let { lastBg ->
             lastBg.valueToUnits(profileFunction.getUnits()) > preferences.get(UnitDoubleKey.OverviewHighMark)
         } == true
 
-    override fun lastBgDescription(): String =
+    override suspend fun lastBgDescription(): String =
         when {
             isLow()  -> rh.gs(CoreUiStrings.a11y_low)
             isHigh() -> rh.gs(CoreUiStrings.a11y_high)
             else     -> rh.gs(CoreUiStrings.a11y_inrange)
         }
 
-    override fun isActualBg(): Boolean =
+    override suspend fun isActualBg(): Boolean =
         lastBg()?.let { lastBg ->
             lastBg.timestamp > dateUtil.now() - T.mins(Constants.OLD_BG_MINUTES).msecs()
         } == true

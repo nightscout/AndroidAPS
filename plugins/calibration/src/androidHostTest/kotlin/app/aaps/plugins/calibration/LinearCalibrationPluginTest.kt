@@ -36,6 +36,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -347,7 +348,8 @@ class LinearCalibrationPluginTest : TestBase() {
         )
         actionsCaptor.firstValue.single().action.invoke()
 
-        verify(persistenceLayer).insertPumpTherapyEventIfNewByTimestamp(
+        // The button starts the write and does not wait for it
+        verify(persistenceLayer, timeout(5000)).insertPumpTherapyEventIfNewByTimestamp(
             any(), any(), any(), any(), anyOrNull(), any()
         )
     }

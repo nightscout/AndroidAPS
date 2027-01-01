@@ -16,31 +16,31 @@ interface LastBgData {
      *
      * @return newest glucose value
      */
-    fun lastBg(): InMemoryGlucoseValue?
+    suspend fun lastBg(): InMemoryGlucoseValue?
 
     /**
      * Is last value below display low target?
      *
      * @return true if below
      */
-    fun isLow(): Boolean
+    suspend fun isLow(): Boolean
 
     /**
      * Is last value above display high target?
      *
      * @return true if above
      */
-    fun isHigh(): Boolean
+    suspend fun isHigh(): Boolean
 
     /**
      * Description for a11y
      *
      * @return text
      */
-    fun lastBgDescription(): String
+    suspend fun lastBgDescription(): String
 
     /**
      * @return true if last bg value is less than 9 min old
      */
-    fun isActualBg(): Boolean
+    suspend fun isActualBg(): Boolean
 }
