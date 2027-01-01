@@ -241,7 +241,7 @@ class MobiOverviewViewModelTest {
         assertThat(row(state, Rco.string.battery_label)).isNull()
 
         assertThat(state.primaryActions.map { it.label })
-            .containsExactly(text(Rco.string.refresh), text(R.string.pump_data), text(R.string.pump_actions)).inOrder()
+            .containsExactly(text(Rco.string.refresh), text(R.string.pump_data), text(R.string.tandem_actions)).inOrder()
         assertThat(state.primaryActions.none { it.enabled }).isTrue()
         // Shared connection is on, so there is no Pair Pump button.
         assertThat(state.managementActions).isEmpty()
@@ -338,7 +338,7 @@ class MobiOverviewViewModelTest {
         assertThat(row(state, Rco.string.reservoir_label)?.level).isEqualTo(StatusLevel.NORMAL)
         assertThat(value(state, Rco.string.last_connection_label)).isEqualTo(text(Rc.string.time_now))
         assertThat(value(state, Rco.string.last_bolus_label)).isEqualTo("-")
-        assertThat(row(state, Rc.string.active_bolus_label)).isNull()
+        assertThat(row(state, R.string.tandem_active_bolus)).isNull()
         assertThat(value(state, Rco.string.base_basal_rate_label)).isEqualTo("1.2 U/h")
         assertThat(value(state, Rco.string.tempbasal_label)).isEqualTo("-")
         assertThat(row(state, R.string.pump_driver_errors)).isNull()
@@ -402,7 +402,7 @@ class MobiOverviewViewModelTest {
         val state = createViewModel().uiState.value
 
         assertThat(value(state, Rco.string.last_bolus_label)).isEqualTo("2.5 U at 1000")
-        assertThat(value(state, Rc.string.active_bolus_label)).isEqualTo("1.5/4.0 U at 2000")
+        assertThat(value(state, R.string.tandem_active_bolus)).isEqualTo("1.5/4.0 U at 2000")
         assertThat(value(state, Rco.string.tempbasal_label)).isEqualTo("TBR 150.0 from 3000 for 30 min abs=false")
     }
 

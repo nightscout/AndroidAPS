@@ -10,7 +10,8 @@
     <string name="pump_firmware_label">Pump Firmware</string>
     <string name="pump_address_label">BT Address</string>
     <string name="pump_firmware_open_loop_only">%s (Open-Loop only)</string>
-    <string name="pump_actions">Actions</string>
+    <string name="tandem_actions">Actions</string>
+    <string name="tandem_active_bolus">Active Bolus</string>
     <string name="pump_data">Data</string>
     <string name="driver_version">Driver Version</string>
     <string name="pump_serial_number">Serial Number</string>

@@ -23,7 +23,7 @@ enum class PumpHistoryEntryGroup(val text: TextRef, val pumpTypeGroupConfig: Pum
     Basal(PumpCommonStrings.history_group_basal),
     Prime(PumpCommonStrings.history_group_prime),
     Configuration(PumpCommonStrings.history_group_configuration),
-    IntegratedLoop(PumpCommonStrings.history_group_integrated_loop),
+    IntegratedLoop(PumpCommonStrings.history_group_integrated_loop, PumpTypeGroupConfig.tMobi),
     Alarm(PumpCommonStrings.history_group_alarm),
     Glucose(PumpCommonStrings.history_group_glucose),
     Notification(PumpCommonStrings.history_group_notification),

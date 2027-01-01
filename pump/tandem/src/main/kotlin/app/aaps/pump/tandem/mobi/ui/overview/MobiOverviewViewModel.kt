@@ -431,7 +431,7 @@ class MobiOverviewViewModel(
 
         // Active bolus
         activeBolusText?.let {
-            infoGroup.list.add(PumpInfoRow(label = rh.gs(Rc.string.active_bolus_label), value = it))
+            infoGroup.list.add(PumpInfoRow(label = rh.gs(R.string.tandem_active_bolus), value = it))
         }
 
         //  11. Base basal rate
@@ -561,7 +561,7 @@ class MobiOverviewViewModel(
                     onClick = { onDataClick() }
                 ),
                 ScreenAction(
-                    label = rh.gs(R.string.pump_actions),
+                    label = rh.gs(R.string.tandem_actions),
                     icon = Icons.AutoMirrored.Filled.List,
                     enabled = true,
                     visible = true,
@@ -591,7 +591,7 @@ class MobiOverviewViewModel(
                     onClick = { onDataClick() }
                 ),
                 ScreenAction(
-                    label = rh.gs(R.string.pump_actions),
+                    label = rh.gs(R.string.tandem_actions),
                     icon = Icons.AutoMirrored.Filled.List,
                     enabled = false,
                     visible = true,

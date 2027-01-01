@@ -53,6 +53,7 @@ internal class PumpHistoryEntryGroupTest {
 
         assertEquals(allMobi, PumpHistoryEntryGroup.groupsFor(PumpTypeGroupConfig.tMobi))
         assertTrue(PumpHistoryEntryGroup.AllNoUnknowns in allMobi)
+        assertTrue(PumpHistoryEntryGroup.IntegratedLoop in allMobi)
         assertFalse(PumpHistoryEntryGroup.EventsNoStat in allMobi)
     }
 
@@ -62,6 +63,7 @@ internal class PumpHistoryEntryGroupTest {
         val allCommonEntries = PumpHistoryEntryGroup.entries.filter { it.pumpTypeGroupConfig == PumpTypeGroupConfig.All }
 
         assertEquals(allCommonEntries, PumpHistoryEntryGroup.groupsFor(PumpTypeGroupConfig.Medtronic))
+        assertFalse(PumpHistoryEntryGroup.IntegratedLoop in allCommonEntries)
         assertFalse(PumpHistoryEntryGroup.EventsNoStat in allCommonEntries)
     }
 
