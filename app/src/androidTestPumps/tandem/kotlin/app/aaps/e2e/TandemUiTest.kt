@@ -9,6 +9,7 @@ import app.aaps.pump.tandem.emulator.TandemEmulatorTransport
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import kotlin.math.abs
 
@@ -111,15 +112,8 @@ object TandemScreens : PumpScreens {
         backToActions(screen, "Pump Info")
 
         screen.openVia("Sound Configuration", expect = SOUND_FIRST_SHOWN)
-        // Every row shows "AUDIO HIGH", and the first match on the screen can be any row's. A Compose Row is no node of
-        // its own (the texts' parent is the whole list), so take the value on the same line as the "General" label.
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val generalLabel = device.wait(Until.findObject(By.text("General")), COMMAND_TIMEOUT)
-            ?: throw AssertionError("No General row on the sound configuration")
-        val labelY = generalLabel.visibleBounds.centerY()
-        val generalValue = device.findObjects(By.text(SOUND_FIRST_SHOWN))
-            .minByOrNull { abs(it.visibleBounds.centerY() - labelY) }
-            ?.takeIf { abs(it.visibleBounds.centerY() - labelY) < generalLabel.visibleBounds.height() }
+        // The rows can still move just after the screen opens, between the search for the label and the one for the values.
+        val generalValue = scenario.awaitValue(COMMAND_TIMEOUT) { generalSound() }
             ?: throw AssertionError("The General row shows no $SOUND_FIRST_SHOWN")
         generalValue.click()
         screen.click(VIBRATE_SHOWN)
@@ -130,6 +124,18 @@ object TandemScreens : PumpScreens {
         backToActions(screen, "Sound Configuration")
 
         backToOverview(screen, "Actions")
+    }
+
+    /**
+     * The value on the line of the "General" label, or null when there is none now. Every row shows "AUDIO HIGH", and a
+     * Compose Row is no node of its own (the texts' parent is the whole list), so the place on the screen decides.
+     */
+    private fun generalSound(): UiObject2? {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val label = device.findObject(By.text("General"))?.visibleBounds ?: return null
+        return device.findObjects(By.text(SOUND_FIRST_SHOWN))
+            .minByOrNull { abs(it.visibleBounds.centerY() - label.centerY()) }
+            ?.takeIf { abs(it.visibleBounds.centerY() - label.centerY()) < label.height() }
     }
 
     /** "Pair Pump" on a paired pump asks first, then removes it; the wizard then starts a new pairing, which is left. */
