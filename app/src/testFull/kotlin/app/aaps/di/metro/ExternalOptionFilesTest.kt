@@ -1,6 +1,7 @@
 package app.aaps.di.metro
 
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.moduleOf
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
@@ -40,10 +41,10 @@ class ExternalOptionFilesTest {
     /** With an emulated pump the queue does not ask for Bluetooth. An emulated sensor must not count: its pump can be a real one. */
     @Test
     fun `only the emulated pumps need no Bluetooth`() {
-        val sensors = listOf("emulate_eversense", "emulate_dexcom_g7", "emulate_libre2")
+        val (ofPumps, ofSensors) = options.filter { it.filename.startsWith("emulate_") }.partition { moduleOf(it.javaClass).startsWith("pump/") }
 
-        val expected = options.map { it.filename }.filter { it.startsWith("emulate_") && it !in sensors }
-
-        assertThat(options.filter { it.isPumpEmulator }.map { it.filename }).containsExactlyElementsIn(expected)
+        assertThat(ofPumps).isNotEmpty()
+        assertThat(ofSensors).isNotEmpty()
+        assertThat(options.filter { it.isPumpEmulator }).containsExactlyElementsIn(ofPumps)
     }
 }

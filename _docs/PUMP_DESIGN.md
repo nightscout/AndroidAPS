@@ -54,6 +54,7 @@ All files of a driver are in its own module, `pump/<name>`. A CGM driver has the
 ```
 pump/<name>/
   prefs-schema.txt      the record of its settings, written by PreferenceKeySnapshotTest
+  pump-limits.txt       the record of its limits and stored names, for the drivers that had one in 2026 (PumpLimitsRecordTest)
   src/commonMain/       the plugin, the PumpModel, the switch of the emulator
       alerts/           the alert kinds and their texts
       ble/              the link to the pump
@@ -85,6 +86,7 @@ A new driver changes only these files outside its module:
 | `migratedModules` in `ios/shell/build.gradle.kts`, `ShellInfo.LINKED_MODULES`, `.github/workflows/ios-ci.yml` | It builds for iOS. |
 | `part_seconds` in `.circleci/scenario-worker.sh` | After the first CI run of its scenarios. |
 | `gradle/libs.versions.toml` | It needs a library that AAPS does not have yet. |
+| `PluginLifetimeWorkScanTest`, `RawPreferenceStoreScanTest` in `:app` | Its plugin class starts work that goes on after a stop, or it reads settings without `Preferences`. Each entry gives the reason. Better: avoid both. |
 
 Every other change outside the module is a change of AAPS, not a part of the driver. It gets a reason in the PR, or
 better a PR of its own.

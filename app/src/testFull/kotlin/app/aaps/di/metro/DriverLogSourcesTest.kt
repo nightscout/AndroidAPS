@@ -3,9 +3,6 @@ package app.aaps.di.metro
 import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.userEntry.LogSourceOwner
-import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
-import app.aaps.pump.omnipod.eros.OmnipodErosPumpModel
-import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
@@ -56,7 +53,9 @@ class DriverLogSourcesTest {
     /** Dash and Omnipod 5 once had no name, and the default made their entries show "VirtualPump" (a real pod, 2026-12-11). */
     @Test
     fun `each Omnipod has its own name`() {
-        assertThat(listOf(OmnipodErosPumpModel, OmnipodDashPumpModel, Omnipod5PumpModel).map { it.source.name })
-            .containsExactly("OmnipodEros", "OmnipodDash", "Omnipod5").inOrder()
+        val names = root.pumpModels.all.filter { it.id.name.startsWith("OMNIPOD_") }.map { it.source.name }
+
+        assertThat(names).containsNoDuplicates()
+        assertThat(names).doesNotContain("VirtualPump")
     }
 }

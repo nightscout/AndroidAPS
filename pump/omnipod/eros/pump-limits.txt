@@ -1,0 +1,27 @@
+PumpLimitsRecordTest in :app compares every pump of this module with this record. The values are in pump units.
+Change a line only by hand, and only when the value of the pump has to change.
+
+OmnipodErosPumpPlugin starts with OMNIPOD_EROS.
+
+[OMNIPOD_EROS]
+stored: database OMNIPOD_EROS, JSON "OMNIPOD_EROS"
+name: "Omnipod Eros", a client reads it as OMNIPOD_EROS
+user log: OmnipodEros
+pump type: OMNIPOD_EROS
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 30.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 30.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: false
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.0 36.0>30.0 60.0>30.0, up to 50 checksum 1286505428

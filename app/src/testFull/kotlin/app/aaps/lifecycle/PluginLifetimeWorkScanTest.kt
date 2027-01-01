@@ -2,6 +2,7 @@ package app.aaps.lifecycle
 
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.di.metro.AppRootGraph
+import app.aaps.repoRoot
 import app.aaps.shared.tests.aapsClassesOnClasspath
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -97,12 +98,6 @@ class PluginLifetimeWorkScanTest {
 
     /** Its own declaration is not a use. */
     private val declaration = Regex("""\b(?:appScope|pluginScope)\s*:\s*CoroutineScope""")
-
-    private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir")!!)
-        while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
-        return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
-    }
 
     /** Production Kotlin sources, keyed by `<package path>/<SimpleName>.kt`, so a class maps to its file. */
     private fun sourceIndex(root: File): Map<String, File> {

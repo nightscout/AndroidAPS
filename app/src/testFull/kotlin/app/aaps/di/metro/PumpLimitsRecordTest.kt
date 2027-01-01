@@ -1,5 +1,6 @@
 package app.aaps.di.metro
 
+import app.aaps.appRecord
 import app.aaps.core.data.pump.defs.DoseSteps
 import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -11,22 +12,12 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.database.persistence.converters.toDb
-import app.aaps.pump.carelevo.CarelevoPumpModel
-import app.aaps.pump.dana.DanaPumpModel
-import app.aaps.pump.diaconn.DiaconnG8PumpModel
-import app.aaps.pump.eopatch.EopatchPumpModel
-import app.aaps.pump.equil.EquilPumpModel
-import app.aaps.pump.insight.InsightPumpModel
-import app.aaps.pump.medtronic.MedtronicPumpModel
-import app.aaps.pump.medtrum.MedtrumPumpModel
-import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
-import app.aaps.pump.omnipod.eros.OmnipodErosPumpModel
-import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
+import app.aaps.driverRecords
+import app.aaps.recordOf
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import info.nightscout.pump.combov2.ComboPumpModel
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -35,14 +26,15 @@ import java.util.Locale
 import java.util.zip.CRC32
 
 /**
- * The limits, steps and stored names of every pump, as `pump-limits.txt` records them.
+ * The limits, steps and stored names of every pump, as `pump-limits.txt` in the module of its driver records them. The
+ * pumps without a driver are in the one of `:pump:virtual`, and only the generic pump is in the one of `:app`.
  *
- * The limits decide what the pump is asked to deliver, and the names connect the saved treatments to their pump. The
- * record keeps both the same while the definitions move into the pump modules.
+ * The limits decide what the pump is asked to deliver, and the names connect the saved treatments to their pump.
  *
  * A wrong value fails here. When a value has to change, change its line in the record by hand: the test never writes the
  * record itself, so nobody commits a changed limit without reading it. The values of the build are in the file that the
- * message names. A pump that is new needs no block here: its module tests it.
+ * message names. A pump that is new needs no block: its module tests it. A driver that leaves the build leaves its
+ * record behind, and the test says that its pump is gone: delete the record with the driver.
  */
 class PumpLimitsRecordTest {
 
@@ -51,7 +43,13 @@ class PumpLimitsRecordTest {
     /** The pumps of all drivers, and those that no driver supports. */
     private val models: Map<String, PumpModel> = root.pumpModels.all.associateBy { it.id.name }
 
-    private val record: Map<String, String> = blocks(checkNotNull(javaClass.getResource("/pump-limits.txt")).readText())
+    private val files: List<File> = driverRecords(RECORD_NAME) + appRecord(RECORD_NAME)
+
+    private val record: Map<String, String> = files.flatMap { blocks(it).entries }.associate { it.key to it.value }
+
+    /** What each driver takes its pump for until it knows better: "EquilPumpPlugin starts with EQUIL." */
+    private val firstModels: Map<String, String> =
+        files.flatMap { file -> FIRST_MODEL.findAll(text(file)).map { it.groupValues[1] to it.groupValues[2] } }.toMap()
 
     @Test
     fun `every recorded pump keeps its values`() {
@@ -69,6 +67,13 @@ class PumpLimitsRecordTest {
         assertThat(record.size).isAtLeast(37)
     }
 
+    /** The limits of a pump change together with its driver, so their record is beside it. */
+    @Test
+    fun `every pump is recorded in the module that defines it`() {
+        for (file in files) for (name in blocks(file).keys)
+            models[name]?.let { assertWithMessage(name).that(file).isEqualTo(recordOf(it.javaClass, RECORD_NAME)) }
+    }
+
     /** A driver can change its description. Without a pump, it has the values of its type, and the type is the recorded one. */
     @Test
     fun `every driver starts with the values of its pump`() {
@@ -77,7 +82,8 @@ class PumpLimitsRecordTest {
             val name = checkNotNull(driver::class.simpleName)
             assertWithMessage("$name, description").that(describe(driver.pumpDescription)).isEqualTo(describe(PumpDescription().fillFor(driver.model())))
         }
-        assertThat(drivers.associate { it::class.simpleName to it.model() }).containsAtLeastEntriesIn(FIRST_MODELS)
+        assertThat(firstModels.size).isAtLeast(16)
+        assertThat(drivers.associate { it::class.simpleName to it.model().id.name }).containsAtLeastEntriesIn(firstModels)
     }
 
     /** Without it, the user can't choose the pump for the virtual pump, and a client of an older master does not know it. */
@@ -192,8 +198,10 @@ class PumpLimitsRecordTest {
         return AMOUNTS.joinToString(" ") { "$it>${round(it)}" } + ", up to 50 checksum ${checksum.value}"
     }
 
-    private fun blocks(text: String): Map<String, String> =
-        text.replace("\r\n", "\n").split(Regex("(?m)^\\[")).drop(1).associate { it.substringBefore("]\n") to it.substringAfter("]\n").trimEnd() + "\n" }
+    private fun text(file: File): String = file.readText().replace("\r\n", "\n")
+
+    private fun blocks(file: File): Map<String, String> =
+        text(file).split(Regex("(?m)^\\[")).drop(1).associate { it.substringBefore("]\n") to it.substringAfter("]\n").trimEnd() + "\n" }
 
     private fun changedLines(expected: String, actual: String): String {
         val old = expected.lines()
@@ -205,24 +213,8 @@ class PumpLimitsRecordTest {
 
         val AMOUNTS = listOf(0.0, 0.004, 0.01, 0.024, 0.026, 0.07, 0.12, 0.33, 0.98, 1.0, 1.03, 1.99, 2.0, 2.07, 4.98, 5.0, 5.13, 9.98, 10.0, 10.26, 14.98, 15.0, 15.3, 24.9, 30.07, 36.0, 60.0)
 
-        /** What each driver takes its pump for until it knows better. */
-        val FIRST_MODELS: Map<String?, PumpModel> = mapOf(
-            "CarelevoPumpPlugin" to CarelevoPumpModel,
-            "ComboV2Plugin" to ComboPumpModel,
-            "DanaRKoreanPlugin" to DanaPumpModel.DANA_R_KOREAN,
-            "DanaRPlugin" to DanaPumpModel.DANA_R,
-            "DanaRSPlugin" to DanaPumpModel.DANA_RS,
-            "DanaRv2Plugin" to DanaPumpModel.DANA_RV2,
-            "DiaconnG8Plugin" to DiaconnG8PumpModel,
-            "EopatchPumpPlugin" to EopatchPumpModel,
-            "EquilPumpPlugin" to EquilPumpModel,
-            "InsightPlugin" to InsightPumpModel,
-            "MedtronicPumpPlugin" to MedtronicPumpModel.MEDTRONIC_522_722,
-            "MedtrumPlugin" to MedtrumPumpModel.MEDTRUM_UNTESTED,
-            "O5PumpPlugin" to Omnipod5PumpModel,
-            "OmnipodDashPumpPlugin" to OmnipodDashPumpModel,
-            "OmnipodErosPumpPlugin" to OmnipodErosPumpModel,
-            "VirtualPumpPlugin" to GenericPump
-        )
+        const val RECORD_NAME = "pump-limits.txt"
+
+        val FIRST_MODEL = Regex("(?m)^(\\w+) starts with (\\w+)\\.$")
     }
 }

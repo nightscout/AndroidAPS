@@ -1,0 +1,27 @@
+PumpLimitsRecordTest in :app compares every pump of this module with this record. The values are in pump units.
+Change a line only by hand, and only when the value of the pump has to change.
+
+DiaconnG8Plugin starts with DIACONN_G8.
+
+[DIACONN_G8]
+stored: database DIACONN_G8, JSON "DIACONN_G8"
+name: "Diaconn G8", a client reads it as DIACONN_G8
+user log: DiaconnG8
+pump type: DIACONN_G8
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 10.0, longest 300.0
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.01, highest 15.0
+basal: step 0.01, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: 3.0
+type, temp basal: Absolute, step 0.01, highest 15.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 10, longest 300
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.0 24.9>15.0 30.07>15.0 36.0>15.0 60.0>15.0, up to 50 checksum 1306651034

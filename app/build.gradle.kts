@@ -252,11 +252,11 @@ dependencies {
 }
 
 
-// PreferenceKeySnapshotTest reads these files of the drivers. Gradle has to know them, or a change in one of
-// them alone would not run the test again.
+// PreferenceKeySnapshotTest and PumpLimitsRecordTest read these files of the drivers. Gradle has to know them, or a
+// change in one of them alone would not run the tests again.
 tasks.withType<Test>().configureEach {
-    inputs.files(rootProject.subprojects.map { it.file("prefs-schema.txt") })
-        .withPropertyName("driverPrefsSchemas")
+    inputs.files(rootProject.subprojects.flatMap { listOf(it.file("prefs-schema.txt"), it.file("pump-limits.txt")) })
+        .withPropertyName("driverRecords")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

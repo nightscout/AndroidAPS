@@ -1,8 +1,8 @@
 package app.aaps.keys
 
+import app.aaps.repoRoot
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
-import java.io.File
 
 /**
  * Production code reads preferences through `Preferences`, not through the raw store.
@@ -203,11 +203,5 @@ class RawPreferenceStoreScanTest {
             out.append(sb).append('\n')
         }
         return out.toString()
-    }
-
-    private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir")!!)
-        while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
-        return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
     }
 }

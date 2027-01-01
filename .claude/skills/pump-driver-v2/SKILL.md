@@ -385,7 +385,7 @@ real pump:
    `PumpModelCatalogue` with `XxxPumpModel.entries` and an `ExternalOptionCatalogue` with `XxxOptions.entries`. A catalogue
    that registers itself with `@ContributesIntoSet` from commonMain puts the pump into the list of each platform, also of
    one that has no driver for it. Look for this after a merge, too: Medtrum had it from `dev41` (2026-12-31). When the
-   limits of a pump change on purpose, change `app/src/testFull/resources/pump-limits.txt` in the same commit.
+   limits of a pump change on purpose, change `pump-limits.txt` of its module in the same commit.
 6. The history database in shared code: Room for every target, suspend DAO calls (`5a90da2ee0`). Check on the real
    pump that the old records are still there after the update. When the database is in the driver's own module, as
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its

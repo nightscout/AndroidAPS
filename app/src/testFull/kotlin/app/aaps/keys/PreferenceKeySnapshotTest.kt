@@ -3,6 +3,8 @@ package app.aaps.keys
 import app.aaps.core.keys.interfaces.ComposedKey
 import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.di.metro.AppRootGraph
+import app.aaps.driverRecords
+import app.aaps.recordOf
 import app.aaps.shared.tests.aapsClassesOnClasspath
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -75,8 +77,7 @@ class PreferenceKeySnapshotTest {
         val keys = allKeys()
         check(keys.size > 200) { "Found only ${keys.size} keys - the classpath scan broke, and an empty scan would rewrite the snapshot to nothing" }
 
-        val root = repoRoot()
-        val rewritten = keys.groupBy { snapshotOf(it, root) }.filter { (snapshot, itsKeys) ->
+        val rewritten = keys.groupBy { snapshotOf(it) }.filter { (snapshot, itsKeys) ->
             val rendered = render(itsKeys) + "\n"
             // Compared with the line endings normalised. Git checks this file out with CRLF on Windows
             // while the text built above always uses LF, so a byte comparison fails after every checkout,
@@ -93,28 +94,14 @@ class PreferenceKeySnapshotTest {
 
     @Test
     fun `every driver snapshot belongs to a driver with settings`() {
-        val root = repoRoot()
-        val inUse = allKeys().map { snapshotOf(it, root) }.toSet()
-        val left = DRIVER_FOLDERS.flatMap { folder ->
-            File(root, folder).walkTopDown()
-                .onEnter { it.name != "build" && it.name != "src" }
-                .filter { it.name == SNAPSHOT_NAME && it !in inUse }
-        }
+        val inUse = allKeys().map { snapshotOf(it) }.toSet()
+        val left = driverRecords(SNAPSHOT_NAME).filter { it !in inUse }
 
         assertWithMessage("no module in the build has settings for these files - delete them").that(left).isEmpty()
     }
 
     /** The file that records [key]: in the module of its driver, or the one of `:app` for every other module. */
-    private fun snapshotOf(key: NonPreferenceKey, root: File): File {
-        // The compiled classes of a module are in its build folder, so their place names the module.
-        val classes = File(key::class.java.protectionDomain.codeSource.location.toURI())
-        val path = classes.relativeToOrNull(root)?.invariantSeparatorsPath.orEmpty()
-        val module = path.substringBefore("/build/", missingDelimiterValue = "")
-        check(module.isNotEmpty() && File(root, module).isDirectory) { "Cannot tell the module of ${key::class.java.name}.$key, its classes are in $classes" }
-
-        return if (DRIVER_FOLDERS.any { module == it || module.startsWith("$it/") }) File(root, "$module/$SNAPSHOT_NAME")
-        else File(root, "app/src/testFull/resources/$SNAPSHOT_NAME")
-    }
+    private fun snapshotOf(key: NonPreferenceKey): File = recordOf(key::class.java, SNAPSHOT_NAME)
 
     /**
      * The stored key is the only thing connecting a user's saved value to the code that reads it, so
@@ -130,17 +117,8 @@ class PreferenceKeySnapshotTest {
         assertThat(duplicates).isEmpty()
     }
 
-    private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir")!!)
-        while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
-        return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
-    }
-
     private companion object {
 
         const val SNAPSHOT_NAME = "prefs-schema.txt"
-
-        /** The folders that hold the modules of the pump and CGM drivers. */
-        val DRIVER_FOLDERS = listOf("pump", "plugins/source")
     }
 }
