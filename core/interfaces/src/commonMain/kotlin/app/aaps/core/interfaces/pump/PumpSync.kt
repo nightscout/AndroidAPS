@@ -41,9 +41,11 @@ interface PumpSync {
      *  Call this function when new pump is paired to accept data from new pump
      *  to prevent overlapping pump histories
      *  @param endRunning    if true end previous running TBR and EB
+     *
+     *  Once started it goes on to its end, also when the caller is cancelled: half a pump change would leave a temp basal
+     *  of the old pump running.
      */
-
-    fun connectNewPump(endRunning: Boolean = true)
+    suspend fun connectNewPump(endRunning: Boolean = true)
 
     /**
      *  Verify if current pump type and SN is properly registered

@@ -24,6 +24,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import java.util.Date
+import kotlinx.coroutines.test.runTest
 
 /**
  * The parts of [PumpPluginAbstract] every driver inherits: the state predicates the command queue
@@ -199,7 +200,7 @@ internal class PumpPluginAbstractTest {
         assertThat(pump().baseBasalRate.cU).isEqualTo(0.0)
     }
 
-    @Test fun `the base class claims any profile is already set`() {
+    @Test fun `the base class claims any profile is already set`() = runTest {
         assertThat(pump().isThisProfileSet(mock())).isTrue()
     }
 

@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.dst.DstHelper
 import app.aaps.core.interfaces.maintenance.Maintenance
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.queue.Command
@@ -480,6 +481,7 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
         // Outdated connection but a busy pump must not be queried
         val busyPump = mock<PumpWithConcentration>()
         whenever(busyPump.isBusy()).thenReturn(true)
+        whenever(busyPump.isThisProfileSet(any<EffectiveProfile>())).thenReturn(false)
         whenever(busyPump.lastDataTime).thenReturn(MutableStateFlow(now - T.mins(60).msecs()))
         whenever(busyPump.baseBasalRate).thenReturn(PumpRate(0.0))
         whenever(busyPump.pumpDescription).thenReturn(PumpDescription())

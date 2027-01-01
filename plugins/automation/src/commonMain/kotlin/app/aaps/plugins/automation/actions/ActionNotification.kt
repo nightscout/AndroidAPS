@@ -69,5 +69,5 @@ class ActionNotification(
 
     override fun hasDialog(): Boolean = true
 
-    override fun isValid(): Boolean = text.value.isNotEmpty()
+    override suspend fun isValid(): Boolean = text.value.isNotEmpty()
 }

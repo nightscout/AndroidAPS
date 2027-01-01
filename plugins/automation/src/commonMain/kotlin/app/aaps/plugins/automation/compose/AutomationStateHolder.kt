@@ -17,6 +17,7 @@ import app.aaps.plugins.automation.triggers.TriggerLocation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 
 class AutomationStateHolder(
     private val plugin: AutomationRuntime,
@@ -43,6 +45,10 @@ class AutomationStateHolder(
     val editState: StateFlow<AutomationEditUiState> = _editState.asStateFlow()
 
     private var scope: CoroutineScope? = null
+
+    /** The last answer of [Action.isValid] for each action shown. Main thread only. One not asked yet counts as valid. */
+    private var validity: Map<Action, Boolean> = emptyMap()
+    private var validityCheck: Job? = null
 
     // Working copy for edit
     private var workingEvent: AutomationEventObject = automationEventFactory.newEvent()
@@ -254,7 +260,29 @@ class AutomationStateHolder(
         return true
     }
 
+    /**
+     * Asks the actions of all rules whether they can run. An answer can need the database, so the screen shows the last
+     * answers until then. Most answers come at once, before this returns.
+     */
+    private fun checkActions() {
+        validityCheck?.cancel()
+        validityCheck = scope?.launch(start = CoroutineStart.UNDISPATCHED) {
+            val actions = (0 until plugin.size()).flatMap { plugin.at(it).actions } + workingEvent.actions
+            val answers = actions.associateWith { it.isValid() }
+            if (answers != validity) {
+                validity = answers
+                showEvents()
+                showEditState()
+            }
+        }
+    }
+
     private fun refreshEditState() {
+        checkActions()
+        showEditState()
+    }
+
+    private fun showEditState() {
         val e = workingEvent
         val preconditions = e.getPreconditions()
         _editState.value = AutomationEditUiState(
@@ -270,7 +298,7 @@ class AutomationStateHolder(
                     index = i,
                     title = a.shortDescription(),
                     icon = a.composeIcon(),
-                    valid = a.isValid(),
+                    valid = validity[a] ?: true,
                     elementType = a.elementType()
                 )
             },
@@ -279,6 +307,11 @@ class AutomationStateHolder(
     }
 
     private fun refresh() {
+        checkActions()
+        showEvents()
+    }
+
+    private fun showEvents() {
         val events = (0 until plugin.size()).map { i ->
             val a = plugin.at(i)
             val triggerIcons = mutableListOf<AutomationIcon>()
@@ -296,7 +329,7 @@ class AutomationStateHolder(
                 readOnly = a.readOnly,
                 userAction = a.userAction,
                 systemAction = a.systemAction,
-                actionsValid = a.areActionsValid(),
+                actionsValid = a.actions.all { validity[it] ?: true },
                 triggerIcons = triggerIcons.distinct(),
                 actionIcons = actionIcons.distinct()
             )

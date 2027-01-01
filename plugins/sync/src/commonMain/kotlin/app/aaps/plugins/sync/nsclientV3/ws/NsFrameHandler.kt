@@ -24,6 +24,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -75,6 +78,9 @@ class NsFrameHandler(
     // Every coroutine started here is counted, so Android keeps the CPU awake until it ends.
     private val nsWorkCounter: NsWorkCounter
 ) {
+
+    /** The settings docs are applied one at a time, in the order of their frames. A [Mutex] lets the waiting ones in first come, first served. */
+    private val settingsOrder = Mutex()
 
     fun onDataCreateUpdate(raw: String) {
         val response = parse(raw) ?: return drop("create/update", raw)
@@ -145,11 +151,10 @@ class NsFrameHandler(
             // Client: cold config doc - apply everything except the active scene. Only when the master signed it
             // (MasterDocVerifier): a client token may write to settings too.
             config.AAPSCLIENT && identifier == SettingsIdentifiers.COLD                                   ->
-                masterDocVerifier().open(identifier, doc)?.let { opened ->
+                openInOrder(identifier, doc) { opened ->
                     runningConfiguration().applyCold(opened.configuration)
-                    // Only the orphan bookkeeping is deferred, because onSettingsDoc takes the
-                    // repository mutex and this runs on the socket's thread, not in a coroutine.
-                    // applyCold and the liveness clock stay inline.
+                    // The orphan bookkeeping runs apart: onSettingsDoc takes the repository mutex, and the
+                    // next settings doc must not wait for that.
                     nsWorkCounter.launch(appScope) { orphanDetector().onSettingsDoc(opened.configuration, srvModified) }
                     // A live config push proves the master is alive - at the time it signed it, so a doc put back
                     // later by somebody else does not make a master that is gone look alive.
@@ -159,7 +164,7 @@ class NsFrameHandler(
             // Client: hot state doc - the active scene only. Kept apart from the
             // cold branch so this can never clear a running scene.
             config.AAPSCLIENT && identifier == SettingsIdentifiers.STATE                                  ->
-                masterDocVerifier().open(identifier, doc)?.let { opened ->
+                openInOrder(identifier, doc) { opened ->
                     runningConfiguration().applyHot(opened.configuration)
                     nsClientV3Plugin().bumpMasterSignal(opened.signedAt ?: srvModified)
                 }
@@ -187,6 +192,18 @@ class NsFrameHandler(
             // deleteSettings and an HTTP 410 tombstone).
             !config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_PREFIX)         ->
                 nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlSettingsEvent(identifier, doc) }
+        }
+    }
+
+    /**
+     * Checks the signature of a settings doc and gives the opened doc to [apply].
+     *
+     * Undispatched: it runs on the socket thread, before the next frame, for as long as the check does not wait. Where
+     * the check does wait, [settingsOrder] keeps an older doc from being applied after a newer one.
+     */
+    private fun openInOrder(identifier: String, doc: JsonObject, apply: suspend (MasterDocVerifier.Opened) -> Unit) {
+        nsWorkCounter.launch(appScope, CoroutineStart.UNDISPATCHED) {
+            settingsOrder.withLock { masterDocVerifier().open(identifier, doc)?.let { apply(it) } }
         }
     }
 

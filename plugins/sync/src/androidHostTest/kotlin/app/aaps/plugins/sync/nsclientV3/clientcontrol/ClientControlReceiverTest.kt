@@ -227,7 +227,7 @@ internal class ClientControlReceiverTest {
     // explicitly. Without this, the test could pass on shorter bytes than production sends.
     private val publisherJson = Json { encodeDefaults = true }
 
-    private fun envelope(
+    private suspend fun envelope(
         clientId: String,
         secret: ByteArray,
         message: ClientControlMessage = ClientControlMessage.Hello(),
@@ -251,7 +251,7 @@ internal class ClientControlReceiverTest {
     }
 
     /** Lower-level helper for tests that need to forge a non-decodable payload while keeping a valid signature. */
-    private fun signedEnvelope(clientId: String, secret: ByteArray, type: String, payload: String, counter: Long = 1L, timestamp: Long = now, validUntil: Long = Long.MAX_VALUE, wantsAck: Boolean = false): SignedEnvelope =
+    private suspend fun signedEnvelope(clientId: String, secret: ByteArray, type: String, payload: String, counter: Long = 1L, timestamp: Long = now, validUntil: Long = Long.MAX_VALUE, wantsAck: Boolean = false): SignedEnvelope =
         ClientControlCrypto.signEnvelope(
             secret,
             SignedEnvelope(clientId = clientId, counter = counter, timestamp = timestamp, type = type, payload = payload, signature = "", validUntil = validUntil, wantsAck = wantsAck)
@@ -301,7 +301,7 @@ internal class ClientControlReceiverTest {
         return Json.decodeFromJsonElement(KeyExchangeEnvelope.serializer(), written.firstValue["key"]!!)
     }
 
-    private fun clientSideKeys(answer: KeyExchangeEnvelope, clientKeys: ClientControlKeyExchangeCrypto.KeyPair, oldSecret: ByteArray, clientId: String) =
+    private suspend fun clientSideKeys(answer: KeyExchangeEnvelope, clientKeys: ClientControlKeyExchangeCrypto.KeyPair, oldSecret: ByteArray, clientId: String) =
         ClientControlKeyExchangeCrypto.deriveKeys(clientKeys.privateKey, answer.masterPublicKey, oldSecret, clientId, clientKeys.publicKey, answer.masterPublicKey)
 
     /**

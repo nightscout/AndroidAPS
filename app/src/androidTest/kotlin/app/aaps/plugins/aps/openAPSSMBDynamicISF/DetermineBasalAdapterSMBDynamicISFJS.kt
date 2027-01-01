@@ -192,7 +192,7 @@ class DetermineBasalAdapterSMBDynamicISFJS(private val scriptReader: ScriptReade
     }
 
     @Suppress("SpellCheckingInspection")
-    override fun setData(
+    override suspend fun setData(
         profile: Profile,
         maxIob: Double,
         maxBasal: Double,

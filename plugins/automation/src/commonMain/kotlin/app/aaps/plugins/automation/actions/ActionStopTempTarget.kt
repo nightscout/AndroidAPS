@@ -39,5 +39,5 @@ class ActionStopTempTarget(
         return pumpEnactResultProvider().success(true).comment(CoreUiStrings.ok)
     }
 
-    override fun isValid(): Boolean = true
+    override suspend fun isValid(): Boolean = true
 }

@@ -1,0 +1,4 @@
+instara_device_meta_json|InstaraStringKey|false
+instara_history_request_setting|InstaraBooleanKey|true
+last_processed_glunovo_timestamp|GlunovoLongKey|false
+last_processed_intelligo_timestamp|IntelligoLongKey|false

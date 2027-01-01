@@ -47,7 +47,7 @@ class EncryptedStoreFileTest {
         fs.createDirectories(dir)
         val newJob = SupervisorJob().also { job = it }
         return try {
-            openEncryptedStore(file.toString(), cipher, emptyList(), CoroutineScope(Dispatchers.Default + newJob)) { val _ = failures.incrementAndFetch() }
+            runBlocking { openEncryptedStore(file.toString(), cipher, emptyList(), CoroutineScope(Dispatchers.Default + newJob)) { val _ = failures.incrementAndFetch() } }
         } catch (e: Exception) {
             close()
             throw e
@@ -59,6 +59,8 @@ class EncryptedStoreFileTest {
         job?.cancelAndJoin()
         job = null
     }
+
+    private fun EncryptedKeyValueStore.saveNow() = runBlocking { flush() }
 
     private fun bytes(): ByteArray = fs.read(file) { readByteArray() }
 
@@ -72,7 +74,7 @@ class EncryptedStoreFileTest {
             putLong("since", 1_793_008_500_000L)
             putDouble("isf", 0.1)
             putBoolean("closed", true)
-            flush()
+            saveNow()
         }
 
         val reloaded = open(cipher)
@@ -88,7 +90,7 @@ class EncryptedStoreFileTest {
     @Test fun `the file holds neither key names nor values in clear`() {
         open(FakeStoreCipher()).apply {
             putString("nsclient_token", "secret-token-value")
-            flush()
+            saveNow()
         }
 
         val text = bytes().decodeToString()
@@ -100,7 +102,7 @@ class EncryptedStoreFileTest {
     @Test fun `a store made with another key is refused and left untouched`() {
         open(FakeStoreCipher(key = 0x11)).apply {
             putString("units", "mmol")
-            flush()
+            saveNow()
         }
         close()
         val before = bytes()
@@ -115,7 +117,7 @@ class EncryptedStoreFileTest {
         val cipher = FakeStoreCipher()
         open(cipher).apply {
             putString("units", "mmol")
-            flush()
+            saveNow()
         }
         close()
         cipher.unavailable = IllegalStateException("the key store is locked")
@@ -134,14 +136,14 @@ class EncryptedStoreFileTest {
     @Test fun `after a failed open the same file can be opened again in the same process`() {
         open(FakeStoreCipher(key = 0x11)).apply {
             putString("units", "mmol")
-            flush()
+            saveNow()
         }
         assertFailsWith<Exception> { open(FakeStoreCipher(key = 0x22)) }
         fs.atomicMove(file, dir / "preferences.store.unreadable")
 
         val fresh = open(FakeStoreCipher(key = 0x22))
         fresh.putString("units", "mgdl")
-        fresh.flush()
+        fresh.saveNow()
 
         assertEquals(mapOf("units" to "mgdl"), fresh.getAll())
         assertTrue(fs.exists(file))
@@ -151,7 +153,7 @@ class EncryptedStoreFileTest {
         val cipher = FakeStoreCipher()
         val store = open(cipher)
         store.putString("units", "mmol")
-        store.flush()
+        store.saveNow()
         val before = bytes()
 
         // A non-empty directory where DataStore writes its new content: every attempt fails with an
@@ -160,7 +162,7 @@ class EncryptedStoreFileTest {
         fs.createDirectories(blocked)
         fs.write(blocked / "occupied") { writeUtf8("x") }
         store.putString("units", "mgdl")
-        store.flush()
+        store.saveNow()
 
         // At least once: the background save and this flush may both have run into the block.
         assertTrue(failures.load() > 0)
@@ -171,7 +173,7 @@ class EncryptedStoreFileTest {
         // folder here could run into a background save that deletes the same path at the same moment.
         fs.delete(blocked / "occupied")
         store.putInt("dia", 5)
-        store.flush()
+        store.saveNow()
         assertEquals(mapOf("units" to "mgdl", "dia" to 5), open(cipher).getAll())
     }
 
@@ -180,7 +182,7 @@ class EncryptedStoreFileTest {
         val cipher = FakeStoreCipher()
         val store = open(cipher)
         store.putString("patch", "old")
-        store.flush()
+        store.saveNow()
         // The background save of that change may still wait for its turn
         runBlocking { delay(200) }
         val before = bytes()

@@ -47,8 +47,8 @@ internal class MasterMovedTest {
     private val strings = mutableMapOf<String, String>()
     private val longs = mutableMapOf<String, Long>()
     private val appScope = CoroutineScope(Dispatchers.Unconfined)
-    private val oldMaster = MasterDocSigning.newKeyPair()
-    private val newMaster = MasterDocSigning.newKeyPair()
+    private lateinit var oldMaster: MasterDocSigning.KeyPair
+    private lateinit var newMaster: MasterDocSigning.KeyPair
     private val roundTrip = mock<ClientControlRoundTrip>()
     private val dateUtil = mock<DateUtil>()
     private val now = 1_700_000_000_000L
@@ -56,6 +56,8 @@ internal class MasterMovedTest {
 
     @BeforeEach
     fun setUp() = runTest {
+        oldMaster = MasterDocSigning.newKeyPair()
+        newMaster = MasterDocSigning.newKeyPair()
         whenever(config.AAPSCLIENT).thenReturn(true)
         whenever(preferences.get(any<StringNonKey>())).thenAnswer { strings[(it.arguments[0] as StringNonKey).key] ?: "" }
         whenever(preferences.put(any<StringNonKey>(), any<String>())).thenAnswer { strings[(it.arguments[0] as StringNonKey).key] = it.arguments[1] as String; Unit }
@@ -74,7 +76,7 @@ internal class MasterMovedTest {
     @AfterEach
     fun tearDown() = appScope.cancel()
 
-    private fun openDocOf(master: MasterDocSigning.KeyPair) {
+    private suspend fun openDocOf(master: MasterDocSigning.KeyPair) {
         val text = """{"signedAt":1000,"runningConfig":{"version":"4.0"}}"""
         verifier.open(SettingsIdentifiers.COLD, buildJsonObject {
             put("identifier", SettingsIdentifiers.COLD)

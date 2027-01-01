@@ -302,7 +302,7 @@ class EopatchPumpPlugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         // if (!patchManager.isActivated) {
         //     return true
         // }

@@ -106,7 +106,7 @@ class PluginLifetimeWorkScanTest {
 
     /** Production Kotlin sources, keyed by `<package path>/<SimpleName>.kt`, so a class maps to its file. */
     private fun sourceIndex(root: File): Map<String, File> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/appTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest")
         return root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .map { it to it.invariantSeparatorsPath }
@@ -244,6 +244,11 @@ class PluginLifetimeWorkScanTest {
     private data class Site(val launches: Int, val decision: String)
 
     private val pluginScopeLaunches: Map<String, Site> = mapOf(
+        "LinearCalibrationPlugin.kt#detectAndNotifyGap" to Site(
+            1,
+            "insertSensorChange from the button of the gap notice. No pump and no queue: it stores the sensor change that " +
+                "the user asked for. The scope outlives onStop, so a plugin switch does not lose it. SAFE."
+        ),
         "PumpPluginBase.kt#onStart" to Site(
             1,
             "readStatus after a 6 s delay, guarded by isConfigured(). SAFE, and already cancelled: the job is " +

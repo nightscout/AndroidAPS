@@ -25,10 +25,13 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
@@ -59,7 +62,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         whenever(nsClientV3Plugin.wsConnectedFlow).thenReturn(wsConnectedState)
         whenever(nsClientV3Plugin.lastLoadedSrvModified).thenReturn(lastModified)
         // Opens every settings doc as an unsigned one is opened today; MasterDocVerifierTest has the checks.
-        whenever(masterDocVerifier.open(any(), any())).thenReturn(MasterDocVerifier.Opened(NSRunningConfiguration(version = "1.0"), null))
+        masterDocVerifier.stub { on { open(any(), any()) } doReturn MasterDocVerifier.Opened(NSRunningConfiguration(version = "1.0"), null) }
         sut = NSClientV3Service().also {
             it.aapsLogger = aapsLogger
             it.preferences = preferences
@@ -257,7 +260,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("settings", doc))
 
-        verify(runningConfiguration).applyCold(any())
+        verifyBlocking(runningConfiguration) { applyCold(any()) }
         verify(nsClientV3Plugin).bumpMasterSignal(1000L)
         verify(orphanDetector).onSettingsDoc(any(), eq(1000L))
     }
@@ -271,7 +274,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("settings", doc))
 
         verify(runningConfiguration).applyHot(any())
-        verify(runningConfiguration, never()).applyCold(any())
+        verifyBlocking(runningConfiguration, never()) { applyCold(any()) }
         verify(nsClientV3Plugin).bumpMasterSignal(2000L)
     }
 

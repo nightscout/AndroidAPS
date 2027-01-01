@@ -34,7 +34,6 @@ import app.aaps.plugins.aps.autotune.data.ATProfile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -104,13 +103,13 @@ open class AutotuneIob(
     }
 
     //nsTreatment is used only for export data, meals is used in AutotunePrep
-    private fun initializeTreatmentData(from: Long, to: Long) {
+    private suspend fun initializeTreatmentData(from: Long, to: Long) {
         val oldestBgDate = if (glucose.isNotEmpty()) glucose[glucose.size - 1].timestamp else from
         aapsLogger.debug(
             LTag.AUTOTUNE,
             "Check BG date: BG Size: " + glucose.size + " OldestBG: " + dateUtil.dateAndTimeAndSecondsString(oldestBgDate) + " to: " + dateUtil.dateAndTimeAndSecondsString(to)
         )
-        val tmpCarbs = runBlocking { persistenceLayer.getCarbsFromTimeToTimeExpanded(from, to, false) }
+        val tmpCarbs = persistenceLayer.getCarbsFromTimeToTimeExpanded(from, to, false)
         aapsLogger.debug(LTag.AUTOTUNE, "Nb treatments after query: " + tmpCarbs.size)
         var nbCarbs = 0
         for (i in tmpCarbs.indices) {
@@ -123,7 +122,7 @@ open class AutotuneIob(
                     nbCarbs++
             }
         }
-        val tmpBolus = runBlocking { persistenceLayer.getBolusesFromTimeToTime(from, to, false) }
+        val tmpBolus = persistenceLayer.getBolusesFromTimeToTime(from, to, false)
         var nbSMB = 0
         var nbBolus = 0
         for (i in tmpBolus.indices) {
@@ -362,8 +361,10 @@ open class AutotuneIob(
     }
 
     /** A treatment that has no JSON form was written as `null` by org.json, and still is. */
-    fun nsHistoryToJSON(): String = lock.withLock {
-        OrgJsonText.render(JsonArray(nsTreatments.map { it.toJson() ?: JsonNull }), 2).replace("\\/", "/")
+    suspend fun nsHistoryToJSON(): String {
+        // A copy: toJson() reads profiles, and nothing may be suspended while the lock is held
+        val treatments = lock.withLock { nsTreatments.toList() }
+        return OrgJsonText.render(JsonArray(treatments.map { it.toJson() ?: JsonNull }), 2).replace("\\/", "/")
     }
 
     //I add this internal class to be able to export easily ns-treatment files with same contain and format than NS query used by oref0-autotune
@@ -460,12 +461,12 @@ open class AutotuneIob(
                 if (isAdd) ids.nightscoutId?.let { put("_id", it) }
             }
 
-        fun toJson(): JsonObject? {
+        suspend fun toJson(): JsonObject? {
             val cpJson = JsonObject(emptyMap())
             return when (eventType) {
                 TE.Type.TEMPORARY_BASAL  ->
                     temporaryBasal?.let { tbr ->
-                        val profile = runBlocking { profileFunction.getProfile(tbr.timestamp) }
+                        val profile = profileFunction.getProfile(tbr.timestamp)
                         profile?.let {
                             tbr.toJson(true, it, dateUtil)
                         }
@@ -473,7 +474,7 @@ open class AutotuneIob(
 
                 TE.Type.COMBO_BOLUS      ->
                     extendedBolus?.let { ebr ->
-                        val profile = runBlocking { profileFunction.getProfile(ebr.timestamp) }
+                        val profile = profileFunction.getProfile(ebr.timestamp)
                         profile?.let {
                             ebr.toJson(true, it, dateUtil)
                         }

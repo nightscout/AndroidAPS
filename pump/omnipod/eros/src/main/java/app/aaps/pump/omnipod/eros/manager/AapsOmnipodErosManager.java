@@ -247,7 +247,7 @@ public class AapsOmnipodErosManager {
         addToHistory(System.currentTimeMillis(), PodHistoryEntryType.INSERT_CANNULA, result.getComment(), result.getSuccess());
 
         if (result.getSuccess()) {
-            pumpSync.connectNewPump(true);
+            runSuspend((scope, continuation) -> pumpSync.connectNewPump(true, continuation));
 
             uploadCareportalEvent(System.currentTimeMillis() - 1000, TE.Type.INSULIN_CHANGE);
             uploadCareportalEvent(System.currentTimeMillis(), TE.Type.CANNULA_CHANGE);

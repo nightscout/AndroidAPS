@@ -15,6 +15,7 @@ import app.aaps.pump.diaconn.di.DiaconnAccessors
 import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
+import kotlinx.coroutines.runBlocking
 
 /**
  * The Diaconn G8 driver for [PumpScenario]. The emulator copies what a real G8 (firmware 2.50) did. The pump is paired
@@ -90,6 +91,6 @@ class DiaconnPumpUnderTest : PumpUnderTest {
          * a pump of an earlier test took that pump's log as read, and its own new records were never read (2026-12-07,
          * after some 160 emulated pumps on one emulator). A real pump has a serial of its own.
          */
-        fun forgetEarlierPumps() = (testGraphs.rootGraph as DiaconnAccessors).diaconnG8Plugin.clearAllTables()
+        fun forgetEarlierPumps() = runBlocking { (testGraphs.rootGraph as DiaconnAccessors).diaconnG8Plugin.clearAllTables() }
     }
 }

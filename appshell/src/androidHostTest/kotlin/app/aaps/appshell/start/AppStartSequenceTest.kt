@@ -33,6 +33,7 @@ import app.aaps.implementation.maintenance.migration.FileKeyValueStore
 import app.aaps.implementation.notifications.SnackbarNotificationFallback
 import app.aaps.implementation.plugin.PluginStore
 import app.aaps.implementation.profile.ProfileSwitchScheduler
+import app.aaps.implementation.sharedPreferences.SimpleModeLimits
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryScheduler
 import app.aaps.plugins.aps.loop.runningMode.RunningModeReconciler
 import app.aaps.plugins.automation.AutomationRuntime
@@ -83,6 +84,7 @@ class AppStartSequenceTest {
     private val profileRepository: ProfileRepository = mock()
     private val profileFunction: ProfileFunction = mock()
     private val insulinManager: InsulinManager = mock()
+    private val simpleModeLimits: SimpleModeLimits = mock()
     private val pluginStore: PluginStore = mock()
     private val configBuilder: ConfigBuilder = mock()
     private val runningModeReconciler: RunningModeReconciler = mock()
@@ -123,7 +125,7 @@ class AppStartSequenceTest {
 
     private fun TestScope.sequence() = AppStartSequence(
         aapsLogger, config, preferences, store, persistenceLayer, dateUtil, profileUtil, hardLimits, rh, fabricPrivacy,
-        notificationManager, snackbarNotificationFallback, profileRepository, profileFunction, insulinManager, pluginStore,
+        notificationManager, snackbarNotificationFallback, profileRepository, profileFunction, insulinManager, simpleModeLimits, pluginStore,
         configBuilder, runningModeReconciler, runningModeExpiryScheduler, profileSwitchScheduler, automationRuntime,
         eatReminder, bgAlarms, localAlertUtils, rxBus, backgroundScope
     )
@@ -137,7 +139,7 @@ class AppStartSequenceTest {
         val order = inOrder(
             snackbarNotificationFallback, preferences, profileRepository, pluginStore, configBuilder, runningModeReconciler,
             runningModeExpiryScheduler, profileSwitchScheduler, automationRuntime, eatReminder, bgAlarms, persistenceLayer, platform,
-            localAlertUtils, config, rxBus
+            localAlertUtils, config, rxBus, simpleModeLimits
         )
         order.verify(snackbarNotificationFallback).start()
         // The migrations before anything reads the settings...
@@ -146,6 +148,8 @@ class AppStartSequenceTest {
         // ...the old records get their insulin before the Nightscout client can sync new ones in (#5625)...
         order.verify(persistenceLayer).fillMissingProfileSwitchInsulinPeak(any(), any())
         order.verify(persistenceLayer).migrateProfileSwitchInsulinConfig(any(), any(), any(), any())
+        // ...the limits of the simple mode, which the plugins read...
+        order.verify(simpleModeLimits).load()
         // ...then the plugins...
         order.verify(pluginStore).plugins = plugins
         order.verify(configBuilder).initialize()

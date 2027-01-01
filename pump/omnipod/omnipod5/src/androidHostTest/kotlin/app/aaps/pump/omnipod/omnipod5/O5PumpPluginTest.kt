@@ -97,6 +97,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.EnumSet
+import kotlinx.coroutines.test.runTest
 
 /**
  * Covers the safety-relevant gating logic and simple property surface of [O5PumpPlugin] -
@@ -760,7 +761,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
 
     @Test
-    fun `isThisProfileSet is true before pairing - prevents premature basal-set attempts`() {
+    fun `isThisProfileSet is true before pairing - prevents premature basal-set attempts`() = runTest {
         whenever(podStateManager.ltk).thenReturn(null)
         whenever(podStateManager.isActivationCompleted).thenReturn(false)
 
@@ -768,7 +769,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `isThisProfileSet is true on a paired pod until the activation is complete - no basal write between the two steps`() {
+    fun `isThisProfileSet is true on a paired pod until the activation is complete - no basal write between the two steps`() = runTest {
         whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
         whenever(podStateManager.isActivationCompleted).thenReturn(false)
         // What a paired pod has between the two steps: no confirmed program yet. Without the activation check this
@@ -779,7 +780,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `isThisProfileSet is false while delivery is suspended - a set is genuinely needed`() {
+    fun `isThisProfileSet is false while delivery is suspended - a set is genuinely needed`() = runTest {
         whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.deliverySuspended).thenReturn(true)
@@ -788,7 +789,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `isThisProfileSet is true on a pod that has a fault or is deactivated - no profile write, so no second alarm`() {
+    fun `isThisProfileSet is true on a pod that has a fault or is deactivated - no profile write, so no second alarm`() = runTest {
         whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         // Such a pod is also suspended. Without the check this answers "not set", the keep-alive tries a write the
@@ -843,7 +844,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `database reset clears the O5 history through OwnDatabasePlugin`() {
+    fun `database reset clears the O5 history through OwnDatabasePlugin`() = runTest {
         val databasePlugin: OwnDatabasePlugin = plugin
         val dao = mock<HistoryRecordDao>()
         whenever(historyDatabase.historyRecordDao()).thenReturn(dao)

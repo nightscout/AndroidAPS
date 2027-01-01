@@ -150,9 +150,9 @@ chosen from the key, not guessed from the text.
 ## Writing
 
 ```kotlin
-store.edit(commit = true) { edits.forEach { it() } }
+store.editAndSave { sorted.edits.forEach { it() } }
 preferences.reloadFromStore()
-stampSyncedKeys(syncedWritten)
+stampSyncedKeys(sorted.synced)
 ```
 
 **One batch.** Not one write per key. Per-key writes are hundreds of separate commits, and they let a

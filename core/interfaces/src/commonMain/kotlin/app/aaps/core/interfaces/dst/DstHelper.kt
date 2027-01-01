@@ -8,5 +8,5 @@ package app.aaps.core.interfaces.dst
 interface DstHelper {
 
     /** Warns ahead of a DST change and suspends the loop shortly after one for pumps that can't handle DST. */
-    fun dstCheck()
+    suspend fun dstCheck()
 }

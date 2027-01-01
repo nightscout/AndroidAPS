@@ -33,25 +33,25 @@ object MasterDocSigning {
         override fun toString(): String = "KeyPair(publicKey=$publicKey, privateKey=****)"
     }
 
-    fun newKeyPair(): KeyPair {
-        val pair = ecdsa.keyPairGenerator(EC.Curve.P256).generateKeyBlocking()
+    suspend fun newKeyPair(): KeyPair {
+        val pair = ecdsa.keyPairGenerator(EC.Curve.P256).generateKey()
         return KeyPair(
-            publicKey = Base64.Default.encode(pair.publicKey.encodeToByteArrayBlocking(EC.PublicKey.Format.RAW)),
-            privateKey = pair.privateKey.encodeToByteArrayBlocking(EC.PrivateKey.Format.DER)
+            publicKey = Base64.Default.encode(pair.publicKey.encodeToByteArray(EC.PublicKey.Format.RAW)),
+            privateKey = pair.privateKey.encodeToByteArray(EC.PrivateKey.Format.DER)
         )
     }
 
     /** The signature (base64) of the doc [identifier] with the [signed] text. */
-    fun sign(privateKey: ByteArray, identifier: String, signed: String): String {
-        val key = ecdsa.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.DER, privateKey)
-        val signature = key.signatureGenerator(SHA256, ECDSA.SignatureFormat.RAW).generateSignatureBlocking(data(identifier, signed))
+    suspend fun sign(privateKey: ByteArray, identifier: String, signed: String): String {
+        val key = ecdsa.privateKeyDecoder(EC.Curve.P256).decodeFromByteArray(EC.PrivateKey.Format.DER, privateKey)
+        val signature = key.signatureGenerator(SHA256, ECDSA.SignatureFormat.RAW).generateSignature(data(identifier, signed))
         return Base64.Default.encode(signature)
     }
 
     /** True only when [signature] is the master's (with [publicKey]) for this [identifier] and [signed] text. */
-    fun verify(publicKey: String, identifier: String, signed: String, signature: String): Boolean = try {
-        val key = ecdsa.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.RAW, Base64.Default.decode(publicKey))
-        key.signatureVerifier(SHA256, ECDSA.SignatureFormat.RAW).tryVerifySignatureBlocking(data(identifier, signed), Base64.Default.decode(signature))
+    suspend fun verify(publicKey: String, identifier: String, signed: String, signature: String): Boolean = try {
+        val key = ecdsa.publicKeyDecoder(EC.Curve.P256).decodeFromByteArray(EC.PublicKey.Format.RAW, Base64.Default.decode(publicKey))
+        key.signatureVerifier(SHA256, ECDSA.SignatureFormat.RAW).tryVerifySignature(data(identifier, signed), Base64.Default.decode(signature))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

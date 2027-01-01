@@ -53,6 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Config as RobolectricConfig
 import kotlin.reflect.KClass
+import kotlinx.coroutines.test.runTest
 
 /**
  * The pump page of the setup wizard. A Pod or a Patch can be activated after the setup, so the wizard must go on
@@ -84,7 +85,7 @@ class SWDefinitionTest {
 
     /** A Pod or a Patch of any driver. */
     @Test
-    fun aPatchPumpWithoutAPatchDoesNotStopTheSetup() {
+    fun aPatchPumpWithoutAPatchDoesNotStopTheSetup() = runTest {
         val page = pumpPageWith(pump(TestPatchPump))
 
         assertThat(page.validator?.invoke()).isTrue()
@@ -92,7 +93,7 @@ class SWDefinitionTest {
     }
 
     @Test
-    fun omnipodErosWaitsForTheRileyLink() {
+    fun omnipodErosWaitsForTheRileyLink() = runTest {
         val pump = pump(OmnipodEros::class, TestPatchPump)
         val page = pumpPageWith(pump)
 
@@ -103,7 +104,7 @@ class SWDefinitionTest {
     }
 
     @Test
-    fun anotherPumpMustBeSetUpFirst() {
+    fun anotherPumpMustBeSetUpFirst() = runTest {
         val pump = pump(TestTubedPump)
         val page = pumpPageWith(pump)
 

@@ -18,6 +18,7 @@ import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
+import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.QuickWizard
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -35,8 +36,9 @@ import org.mockito.kotlin.whenever
  * The bucketed table holds 24 h plus the longest DIA; every watch surface draws at most 6 h. The whole
  * table went out on every resend, about one per BG, so the cut is what this locks in.
  *
- * The same entries hold the BG text that the watch prints. The last tests lock in that this text comes from the
- * known unit, mg/dL (issue #5911).
+ * A graph point has only what the watch draws. The BG text that the watch prints is in the single BG of
+ * [DataHandlerMobile.getSingleBG]. The last tests lock in that this text comes from the known unit, mg/dL
+ * (issue #5911).
  */
 class DataHandlerMobileGraphDataTest : TestBaseWithProfile() {
 
@@ -114,12 +116,93 @@ class DataHandlerMobileGraphDataTest : TestBaseWithProfile() {
         assertThat(sut.buildGraphData()).isNull()
     }
 
-    /** The one entry the watch gets for a reading that the calibration moved from [sensor] to [calibrated], both in mg/dL. */
-    private suspend fun entryOf(sensor: Double, calibrated: Double): EventData.SingleBg {
-        val table = mutableListOf(InMemoryGlucoseValue(timestamp = dateUtil.now(), value = sensor, calibrated = calibrated))
-        whenever(ads.getBucketedDataTableCopy()).thenReturn(table)
-        return sut.buildGraphData()!!.entries.single()
+    /** Low line 70 and high line 180 mg/dL, as the overview of the phone has them. */
+    private fun stubLines() {
+        whenever(preferences.get(UnitDoubleKey.OverviewLowMark)).thenReturn(70.0)
+        whenever(preferences.get(UnitDoubleKey.OverviewHighMark)).thenReturn(180.0)
     }
+
+    /** The graph for readings of [values] mg/dL, 5 min apart, newest first, the newest at [now]. */
+    private suspend fun graphOf(vararg values: Double, now: Long = dateUtil.now()): EventData.GraphData {
+        val table = values.mapIndexed { i, value -> InMemoryGlucoseValue(timestamp = now - i * T.mins(5).msecs(), value = value) }.toMutableList()
+        whenever(ads.getBucketedDataTableCopy()).thenReturn(table)
+        return sut.buildGraphData()!!
+    }
+
+    // The watch draws a point from these five values. The level gives the colour.
+    @Test fun `a graph point has the time, the value, its level and the two lines`() = runTest {
+        stubLines()
+        val now = dateUtil.now()
+
+        val (high, inRange, low) = graphOf(200.0, 100.0, 60.0, now = now).entries
+
+        assertThat(high.timeStamp).isEqualTo(now)
+        assertThat(high.sgv).isEqualTo(200.0)
+        assertThat(high.sgvLevel).isEqualTo(1L)
+        assertThat(high.high).isEqualTo(180.0)
+        assertThat(high.low).isEqualTo(70.0)
+        assertThat(inRange.timeStamp).isEqualTo(now - T.mins(5).msecs())
+        assertThat(inRange.sgvLevel).isEqualTo(0L)
+        assertThat(low.sgv).isEqualTo(60.0)
+        assertThat(low.sgvLevel).isEqualTo(-1L)
+    }
+
+    // The watch reads the texts and the delta numbers from the single BG only. On each of the 72 points they were
+    // two thirds of the message. A value at its default is not in the JSON.
+    @Test fun `a graph point has no texts and the message does not carry them`() = runTest {
+        stubLines()
+
+        val graph = graphOf(200.0, 100.0)
+
+        val unset = EventData.SingleBg(dataset = 0, timeStamp = 0, sgv = 0.0, high = 0.0, low = 0.0)
+        graph.entries.forEach { point ->
+            assertThat(point.sgvString).isEqualTo(unset.sgvString)
+            assertThat(point.glucoseUnits).isEqualTo(unset.glucoseUnits)
+            assertThat(point.slopeArrow).isEqualTo(unset.slopeArrow)
+            assertThat(point.delta).isEqualTo(unset.delta)
+            assertThat(point.deltaDetailed).isEqualTo(unset.deltaDetailed)
+            assertThat(point.avgDelta).isEqualTo(unset.avgDelta)
+            assertThat(point.avgDeltaDetailed).isEqualTo(unset.avgDeltaDetailed)
+            assertThat(point.deltaMgdl).isNull()
+            assertThat(point.avgDeltaMgdl).isNull()
+        }
+        val json = graph.serialize()
+        listOf("sgvString", "glucoseUnits", "slopeArrow", "delta", "avgDelta", "deltaMgdl").forEach { assertThat(json).doesNotContain(it) }
+    }
+
+    // What the watch gets: the message goes out as JSON and the watch reads it with EventData.deserialize.
+    @Test fun `the watch reads back each drawn value of a graph point`() = runTest {
+        stubLines()
+        val sent = graphOf(200.0, 100.0, 60.0)
+
+        val read = EventData.deserialize(sent.serialize()) as EventData.GraphData
+
+        assertThat(read.entries).hasSize(3)
+        sent.entries.zip(read.entries).forEach { (out, back) ->
+            assertThat(back.timeStamp).isEqualTo(out.timeStamp)
+            assertThat(back.sgv).isEqualTo(out.sgv)
+            assertThat(back.sgvLevel).isEqualTo(out.sgvLevel)
+            assertThat(back.high).isEqualTo(out.high)
+            assertThat(back.low).isEqualTo(out.low)
+        }
+    }
+
+    // With the texts a point was about 270 bytes in the message (measured in a phone log). Without them the 72
+    // points of this test are 5551 bytes, 77 for each point. The limit is well above the new size and well below
+    // the old one, so texts that come back on the points fail the test.
+    @Test fun `a graph of 6 h is less than 130 bytes for each point`() = runTest {
+        stubLines()
+        val table = bucketedTable(hours = 6)
+        whenever(ads.getBucketedDataTableCopy()).thenReturn(table)
+
+        val graph = sut.buildGraphData()!!
+
+        assertThat(graph.serialize().toByteArray().size).isLessThan(graph.entries.size * 130)
+    }
+
+    /** The single BG the watch gets for a reading that the calibration moved from [sensor] to [calibrated], both in mg/dL. */
+    private fun entryOf(sensor: Double, calibrated: Double): EventData.SingleBg =
+        sut.getSingleBG(InMemoryGlucoseValue(timestamp = dateUtil.now(), value = sensor, calibrated = calibrated))
 
     // Issue #5911: the BG text was made with a function that takes a value below 36 as mmol/L. A calibrated
     // reading can be below 36 mg/dL, and the watch then showed 30 mg/dL as 540.

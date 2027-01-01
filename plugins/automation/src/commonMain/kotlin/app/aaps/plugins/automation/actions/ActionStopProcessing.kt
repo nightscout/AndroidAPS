@@ -23,7 +23,7 @@ class ActionStopProcessing(
     override fun composeIcon() = Icons.Filled.Stop
     override fun elementType() = ElementType.BG_CHECK
 
-    override fun isValid(): Boolean = true
+    override suspend fun isValid(): Boolean = true
 
     override suspend fun doAction(): PumpEnactResult {
         return pumpEnactResultProvider().success(true).comment(CoreUiStrings.ok)

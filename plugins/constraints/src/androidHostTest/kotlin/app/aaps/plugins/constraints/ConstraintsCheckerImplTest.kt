@@ -191,7 +191,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
     // Safety & Objectives
     @Test
     fun isAutosensModeEnabledTest() {
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         objectivesPlugin.objectives[Objectives.AUTOSENS_OBJECTIVE].startedOn = 0
         whenever(preferences.get(BooleanKey.ApsUseAutosens)).thenReturn(false)
         val c = constraintChecker.isAutosensModeEnabled()
@@ -213,7 +213,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
     // SMB should limit
     @Test
     fun isSuperBolusEnabledTest() {
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         val c = constraintChecker.isSuperBolusEnabled()
         assertThat(c.value()).isFalse() // SMB should limit
     }
@@ -221,7 +221,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
     // Safety & Objectives
     @Test
     fun isSMBModeEnabledTest() = runTest {
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         objectivesPlugin.objectives[Objectives.SMB_OBJECTIVE].startedOn = 0
         whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(false)
         whenever(loop.runningMode()).thenReturn(RM.Mode.OPEN_LOOP)
@@ -348,8 +348,8 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
         whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP)
         whenever(preferences.get(DoubleKey.ApsAmaMaxIob)).thenReturn(1.5)
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("teenage")
-        openAPSAMAPlugin.setPluginEnabledBlocking(PluginType.APS, true)
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, false)
+        runBlocking { openAPSAMAPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, false) }
 
         // Apply all limits
         val d = constraintChecker.getMaxIOBAllowed()
@@ -364,8 +364,8 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
         whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP)
         whenever(preferences.get(DoubleKey.ApsSmbMaxIob)).thenReturn(3.0)
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("teenage")
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
-        openAPSAMAPlugin.setPluginEnabledBlocking(PluginType.APS, false)
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
+        runBlocking { openAPSAMAPlugin.setPluginEnabledDirectly(PluginType.APS, false) }
 
         // Apply all limits
         val d = constraintChecker.getMaxIOBAllowed()

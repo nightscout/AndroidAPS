@@ -29,6 +29,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -260,7 +261,7 @@ internal class SearchViewModelTest {
         assertThat(confirmation).isNotNull()
         assertThat(confirmation!!.fromName).isEqualTo("Old Pump")
         assertThat(confirmation.toName).isEqualTo("New Pump")
-        verify(configBuilder, never()).requestPluginSwitch(any(), any(), any())
+        verifyBlocking(configBuilder, never()) { requestPluginSwitch(any(), any(), any()) }
     }
 
     @Test
@@ -316,7 +317,7 @@ internal class SearchViewModelTest {
 
         assertThat(sut.uiState.value.pluginSwitchConfirmation).isNull()
         verify(activePlugin, never()).getSpecificPluginsList(any())
-        verify(configBuilder, never()).requestPluginSwitch(any(), any(), any())
+        verifyBlocking(configBuilder, never()) { requestPluginSwitch(any(), any(), any()) }
     }
 
     /**

@@ -5,9 +5,12 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcCannulaChange
 import app.aaps.plugins.automation.AutomationEventFactory
+import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.automation.AutomationStringsValues
+import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.actions.ActionCarePortalEvent
 import app.aaps.plugins.automation.actions.ActionFactory
 import app.aaps.plugins.automation.elements.InputCarePortalMenu
@@ -16,9 +19,18 @@ import app.aaps.plugins.automation.triggers.TriggerFactory
 import app.aaps.shared.tests.TestBase
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 class AutomationStateHolderTest : TestBase() {
 
@@ -83,5 +95,38 @@ class AutomationStateHolderTest : TestBase() {
         assertThat(card.elementType).isEqualTo(ElementType.CANNULA_CHANGE)
         assertThat(card.icon).isEqualTo(IcCannulaChange)
         assertThat(card.title).startsWith(rh.gs(InputCarePortalMenu.EventType.CANNULA_CHANGE.stringRes))
+    }
+
+    /** An action that answers whether it can run only when [answer] comes, as one that reads the database does. */
+    private inner class SlowAction(private val answer: CompletableDeferred<Boolean>) : Action(aapsLogger, rh, pumpEnactResultProvider) {
+
+        override fun friendlyName(): TextRef = TextRef.Literal("slow")
+        override fun shortDescription(): String = "slow"
+        override suspend fun doAction(): PumpEnactResult = error("not run here")
+        override suspend fun isValid(): Boolean = answer.await()
+    }
+
+    /** The screen does not wait for the answer: it shows the action at once, and marks it when the answer is no. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun anActionThatCannotRunIsMarkedWhenItsAnswerComes() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val runtime = mock<AutomationRuntime>()
+        whenever(runtime.events).thenReturn(MutableStateFlow(emptyList()))
+        val holder = AutomationStateHolder(plugin = runtime, rxBus = rxBus, aapsLogger = aapsLogger, automationEventFactory = eventFactory)
+        try {
+            holder.start()
+            holder.openNew()
+            val answer = CompletableDeferred<Boolean>()
+
+            holder.addAction(SlowAction(answer))
+            assertThat(holder.editState.value.actions.single().valid).isTrue()
+
+            answer.complete(false)
+            assertThat(holder.editState.value.actions.single().valid).isFalse()
+        } finally {
+            holder.stop()
+            Dispatchers.resetMain()
+        }
     }
 }

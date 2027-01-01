@@ -182,7 +182,7 @@ class DetermineBasalAdapterAutoISFJS(private val scriptReader: ScriptReader, pri
     }
 
     @Suppress("SpellCheckingInspection", "KotlinConstantConditions")
-    override fun setData(
+    override suspend fun setData(
         profile: Profile,
         maxIob: Double,
         maxBasal: Double,

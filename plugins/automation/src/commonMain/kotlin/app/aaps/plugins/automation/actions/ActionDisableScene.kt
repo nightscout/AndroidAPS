@@ -66,5 +66,5 @@ class ActionDisableScene(
         return this
     }
 
-    override fun isValid(): Boolean = sceneApi.getScene(scene.value) != null
+    override suspend fun isValid(): Boolean = sceneApi.getScene(scene.value) != null
 }

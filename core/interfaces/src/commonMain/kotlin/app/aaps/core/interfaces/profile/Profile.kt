@@ -81,7 +81,7 @@ interface Profile {
     /**
      * ISF value according to "now"" in MGDL
      */
-    fun getIsfMgdl(caller: String): Double
+    suspend fun getIsfMgdl(caller: String): Double
 
     /**
      * ISF profile value according to "now"" in MGDL

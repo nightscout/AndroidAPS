@@ -163,7 +163,7 @@ internal object AutotuneGolden {
  * Runs [block] with [zoneId] as the system time zone and [locale] as the default locale, and puts
  * both back afterwards. [SystemTimeZone] keeps the zone it read for a while, so it is told too.
  */
-internal fun <T> inZone(zoneId: String, locale: Locale = Locale.US, block: () -> T): T {
+internal inline fun <T> inZone(zoneId: String, locale: Locale = Locale.US, block: () -> T): T {
     val oldZone = TimeZone.getDefault()
     val oldLocale = Locale.getDefault()
     TimeZone.setDefault(TimeZone.getTimeZone(zoneId))

@@ -52,7 +52,7 @@ class ObjectivesPluginTest : TestBaseWithProfile() {
     @BeforeEach
     fun setupMock() {
         val sp = SPImpl(SharedPreferencesMock(), context)
-        emulatedPreferences = PreferencesImpl(sp, { profileUtilMock }, { profileFunctionMock }, { hardLimitsMock }, persistenceLayer, config, dateUtil)
+        emulatedPreferences = PreferencesImpl(sp, { profileUtilMock }, { hardLimitsMock }, { mock() }, config, dateUtil)
 
         // Real formatter: pure arithmetic over a duration, and only read for display.
         val durationText = PlainDurationText()

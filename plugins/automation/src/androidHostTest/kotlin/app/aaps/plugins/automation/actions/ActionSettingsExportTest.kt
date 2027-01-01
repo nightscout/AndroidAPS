@@ -41,7 +41,7 @@ class ActionSettingsExportTest : ActionsTestBase() {
         assertThat(sut.shortDescription()).isEqualTo("Settings Export: ")
     }
 
-    @Test fun iconElementValidityDialog() {
+    @Test fun iconElementValidityDialog() = runTest {
         assertThat(sut.composeIcon()).isNotNull()
         assertThat(sut.elementType()).isEqualTo(ElementType.SETTINGS)
         assertThat(sut.isValid()).isTrue()

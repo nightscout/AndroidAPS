@@ -120,5 +120,5 @@ class ActionCarePortalEvent(
 
     override fun hasDialog(): Boolean = true
 
-    override fun isValid(): Boolean = true
+    override suspend fun isValid(): Boolean = true
 }

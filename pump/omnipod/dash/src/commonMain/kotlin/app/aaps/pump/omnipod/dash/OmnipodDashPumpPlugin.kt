@@ -743,7 +743,7 @@ class OmnipodDashPumpPlugin(
         if (podStateManager.deliveryStatus != DeliveryStatus.SUSPENDED) throw IllegalStateException("Expected suspended delivery")
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!podStateManager.isActivationCompleted) {
             // prevent setBasal requests
             return true
@@ -2120,7 +2120,9 @@ class OmnipodDashPumpPlugin(
         )
     }
 
-    override fun clearAllTables() = runBlocking { historyRecordDao.deleteAll() }
+    override suspend fun clearAllTables() {
+        historyRecordDao.deleteAll()
+    }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "omnipod_dash_settings",

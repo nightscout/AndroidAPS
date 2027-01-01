@@ -10,7 +10,6 @@ import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlin.time.Clock
@@ -27,15 +26,14 @@ class DashPodHistoryViewModel(
     private val _records = MutableStateFlow<List<HistoryRecord>>(emptyList())
     val records: StateFlow<List<HistoryRecord>> = _records
 
-    init {
-        loadHistory()
-    }
-
-    private fun loadHistory() {
+    /**
+     * Reads the records. The history page calls it each time it opens: this view model lives as long as the pump page, so
+     * a list read only once would miss what the pod did since the first time.
+     */
+    suspend fun loadHistory() {
         // The same time of day DAYS_TO_DISPLAY calendar days ago, as GregorianCalendar gave it
         val since = Clock.System.now().minus(DAYS_TO_DISPLAY, DateTimeUnit.DAY, SystemTimeZone.current()).toEpochMilliseconds()
-        val records = runBlocking { dashHistory.getRecordsAfter(since) }
-        _records.value = records
+        _records.value = dashHistory.getRecordsAfter(since)
     }
 
     companion object {

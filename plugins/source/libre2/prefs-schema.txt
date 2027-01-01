@@ -1,0 +1,1 @@
+libre2_reading_interval|Libre2IntKey|true

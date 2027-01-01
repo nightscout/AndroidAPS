@@ -118,7 +118,7 @@ class DanaRSPairWizardUiTest {
         val _ = runCatching { commandQueue.clear() }
         val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
         val _ = runCatching { danaRSPlugin.disconnect("test end") }
-        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, false) } }
         EmulatedOptions.enabled = emptySet()
         clearAllSharedPrefs()
     }

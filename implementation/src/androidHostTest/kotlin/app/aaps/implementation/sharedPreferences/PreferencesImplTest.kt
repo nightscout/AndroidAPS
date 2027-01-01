@@ -29,7 +29,7 @@ class PreferencesImplTest {
         whenever(config.APS).thenReturn(!client)
         whenever(config.AAPSCLIENT).thenReturn(client)
         whenever(config.platform).thenReturn(AppPlatform.Android)
-        return PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { mock() }, mock(), config, mock())
+        return PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { mock() }, config, mock())
     }
 
     /**
@@ -42,7 +42,7 @@ class PreferencesImplTest {
         val config = mock<Config>()
         whenever(config.APS).thenReturn(true)
         whenever(config.platform).thenReturn(AppPlatform.Android)
-        val prefs = PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { mock() }, mock(), config, mock())
+        val prefs = PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { mock() }, config, mock())
 
         prefs.get(BooleanKey.OverviewShowNotesInDialogs)
         prefs.get(IntKey.OverviewCarbsButtonIncrement1)
@@ -122,7 +122,7 @@ class PreferencesImplTest {
         val config = mock<Config>()
         whenever(config.APS).thenReturn(true)
         whenever(config.platform).thenReturn(AppPlatform.Android)
-        val prefs = PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { hardLimits }, mock(), config, mock())
+        val prefs = PreferencesImpl(FileKeyValueStore(), { mock() }, { hardLimits }, { mock() }, config, mock())
         assertThat(prefs.get(IntKey.AutosensPeriod.withEntries(mapOf()))).isEqualTo(prefs.get(IntKey.AutosensPeriod))
     }
 }

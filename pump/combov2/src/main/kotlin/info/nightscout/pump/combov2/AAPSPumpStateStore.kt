@@ -214,7 +214,7 @@ class AAPSPumpStateStore(
         tbrState: CurrentTbrState
     ) {
         forgetTxNonce()
-        sp.edit(commit = true) {
+        sp.editAndSaveNow {
             putString(PreferenceKeys.BT_ADDRESS_KEY.str, pumpAddress.toString().uppercase())
             putString(PreferenceKeys.CP_CIPHER_KEY.str, invariantPumpData.clientPumpCipher.toString())
             putString(PreferenceKeys.PC_CIPHER_KEY.str, invariantPumpData.pumpClientCipher.toString())
@@ -244,7 +244,7 @@ class AAPSPumpStateStore(
         val hasState = hasAnyPumpState()
         forgetTxNonce()
 
-        sp.edit(commit = true) {
+        sp.editAndSaveNow {
             for (keys in PreferenceKeys.entries)
                 remove(keys.str)
         }

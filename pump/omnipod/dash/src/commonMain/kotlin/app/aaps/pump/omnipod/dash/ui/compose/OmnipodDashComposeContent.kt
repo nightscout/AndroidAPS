@@ -58,6 +58,7 @@ class OmnipodDashComposeContent(
             historyContent = { onBack ->
                 val historyViewModel: DashPodHistoryViewModel = metroViewModel()
                 val records by historyViewModel.records.collectAsStateWithLifecycle()
+                LaunchedEffect(historyViewModel) { historyViewModel.loadHistory() }
                 val title = stringResource(OmnipodCommonStrings.omnipod_common_pod_management_button_pod_history)
                 LaunchedEffect(title) {
                     setToolbarConfig(

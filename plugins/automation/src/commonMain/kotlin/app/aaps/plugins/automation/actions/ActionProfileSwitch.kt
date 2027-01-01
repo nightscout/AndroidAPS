@@ -106,5 +106,5 @@ class ActionProfileSwitch(
         return this
     }
 
-    override fun isValid(): Boolean = profileRepository.profile.value?.getSpecificProfile(inputProfileName.value) != null
+    override suspend fun isValid(): Boolean = profileRepository.profile.value?.getSpecificProfile(inputProfileName.value) != null
 }

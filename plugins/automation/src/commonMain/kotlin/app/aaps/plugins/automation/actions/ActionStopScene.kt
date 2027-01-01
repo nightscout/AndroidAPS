@@ -88,5 +88,5 @@ class ActionStopScene(
     }
 
     // A disabled scene can still be running, so only a missing scene makes the action invalid.
-    override fun isValid(): Boolean = sceneApi.getScene(scene.value) != null
+    override suspend fun isValid(): Boolean = sceneApi.getScene(scene.value) != null
 }

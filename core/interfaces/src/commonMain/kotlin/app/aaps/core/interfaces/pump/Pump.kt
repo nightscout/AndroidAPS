@@ -112,7 +112,7 @@ interface Pump : LogSourceOwner {
      *
      * @return true if pump is running the same profile as in param
      */
-    fun isThisProfileSet(profile: PumpProfile): Boolean
+    suspend fun isThisProfileSet(profile: PumpProfile): Boolean
 
     /**
      * The basal the pump really gives now, read after [setNewBasalProfile] succeeded.

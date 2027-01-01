@@ -30,7 +30,14 @@ interface KeyValueStore {
         fun putString(key: String, value: String)
     }
 
-    fun edit(commit: Boolean = false, block: Editor.() -> Unit)
+    /** Changes the values in one step. A reader sees them at once; they reach the disk a moment later. */
+    fun edit(block: Editor.() -> Unit)
+
+    /**
+     * As [edit], and returns when the values are on the disk, or the save has failed. For a value that must not be lost
+     * when the app ends right after.
+     */
+    suspend fun editAndSave(block: Editor.() -> Unit)
 
     fun getAll(): Map<String, *>
     fun clear()

@@ -67,13 +67,13 @@ interface ConfigBuilder {
      * @return null if the switch was performed immediately, or a confirmation message
      *         if user must confirm before proceeding (call [confirmPumpPluginSwitch] on confirm).
      */
-    fun requestPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType): String?
+    suspend fun requestPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType): String?
 
     /**
      * Confirm and perform a hardware pump plugin switch after the user acknowledged the warning.
      * Call this after the user confirms in response to [requestPluginSwitch] returning non-null.
      */
-    fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType)
+    suspend fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType)
 
     /**
      * Make sure plugins configuration is valid after enabling/disabling plugin

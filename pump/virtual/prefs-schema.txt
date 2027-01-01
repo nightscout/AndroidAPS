@@ -1,0 +1,2 @@
+virtual_pump_is_suspended|VirtualBooleanNonPreferenceKey|true
+virtual_pump_serial_number|VirtualStringNonPreferenceKey|true

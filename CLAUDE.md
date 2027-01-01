@@ -164,7 +164,8 @@ check each for `.kt` files, because a source-set directory can exist with no tes
   hold names as a golden list, so they do not fail to compile, they fail a test:
     - `app/src/testFull/kotlin/app/aaps/di/metro/GraphScopeStabilityTest.kt` — the root graph
       accessor names.
-    - `app/src/testFull/resources/prefs-schema.txt` — the preference schema.
+    - `prefs-schema.txt` — the preference schema. A pump or CGM driver has its own in the folder of its
+      module, all other keys are in `app/src/testFull/resources`.
 - **Adding a parameter breaks Mockito matcher counts.** A `verify(...)` / `whenever(...)` with N
   matchers now needs N+1 (`InvalidUseOfMatchersException: 8 matchers expected, 7 recorded`). A
   default value does not spare the test: Kotlin passes the default explicitly at the call site, so

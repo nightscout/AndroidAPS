@@ -31,7 +31,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -72,7 +71,7 @@ class DstHelperPlugin(
     }
 
     //Return false if time to DST change happened in the last 3 hours.
-    override fun dstCheck() {
+    override suspend fun dstCheck() {
         val pump = activePlugin.activePump
         if (pump.canHandleDST()) return
         val now = dateUtil.now()
@@ -89,14 +88,10 @@ class DstHelperPlugin(
             }
         }
         if (wasDST(now, zone)) {
-            // dstCheck() is invoked from KeepAliveRunner on a background scope; the file
-            // already uses runBlocking for profileFunction. Keeping the same pattern here.
-            val mode = runBlocking { loop.runningMode() }
+            val mode = loop.runningMode()
             if (!mode.pausesLoopExecution()) {
-                val profile = runBlocking { profileFunction.getProfile() } ?: return
-                runBlocking {
-                    loop.handleRunningModeChange(newRM = RM.Mode.SUSPENDED_BY_DST, durationInMinutes = T.hours((-DISABLE_TIME_FRAME_HOURS).toLong()).mins().toInt(), action = Action.SUSPEND, source = Sources.Aaps, profile = profile)
-                }
+                val profile = profileFunction.getProfile() ?: return
+                loop.handleRunningModeChange(newRM = RM.Mode.SUSPENDED_BY_DST, durationInMinutes = T.hours((-DISABLE_TIME_FRAME_HOURS).toLong()).mins().toInt(), action = Action.SUSPEND, source = Sources.Aaps, profile = profile)
                 val snoozedTo: Long = preferences.get(DstHelperLongKey.SnoozeLoopDisabled)
                 if (snoozedTo == 0L || dateUtil.now() > snoozedTo) {
                     notificationManager.post(

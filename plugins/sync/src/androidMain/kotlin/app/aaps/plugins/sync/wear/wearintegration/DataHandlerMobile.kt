@@ -1449,20 +1449,37 @@ class DataHandlerMobile(
      * The table holds 24 h plus the longest DIA, about 400 buckets; the watch draws at most
      * [WEAR_GRAPH_HOURS] of it. Sending all of it cost the watch a ~100 KB message, its parse, four
      * DataStore writes and a log line - every BG, all day.
+     *
+     * A point has only what the watch draws, see [buildGraphPoint].
      */
     // internal, not private, so the test can drive it without the rest of resendData.
     internal suspend fun buildGraphData(): EventData.GraphData? =
         iobCobCalculator.ads.getBucketedDataTableCopy()?.let { bucketedData ->
-            // Hoist out of the per-bucket map: getGlucoseStatusData copies the bucketed table and runs a polynomial fit on every call.
-            val glucoseStatus = glucoseStatusProvider.getGlucoseStatusData(true)
             val units = profileFunction.getUnits()
             val lowLine = profileUtil.convertToMgdl(preferences.get(UnitDoubleKey.OverviewLowMark), units)
             val highLine = profileUtil.convertToMgdl(preferences.get(UnitDoubleKey.OverviewHighMark), units)
-            val slopeArrow = (trendCalculator.getTrendArrow(iobCobCalculator.ads) ?: TrendArrow.NONE).symbol
             val graphStart = dateUtil.now() - T.hours(WEAR_GRAPH_HOURS).msecs()
             val recent = bucketedData.filter { it.timestamp >= graphStart }
-            EventData.GraphData(ArrayList(recent.map { buildSingleBg(it, glucoseStatus, units, lowLine, highLine, slopeArrow) }))
+            EventData.GraphData(ArrayList(recent.map { buildGraphPoint(it, lowLine, highLine) }))
         }
+
+    /**
+     * One point of the BG graph of the watch: the time, the value, its level and the two lines.
+     *
+     * The texts (BG, unit, arrow, deltas) and the two delta numbers stay at their defaults, and the JSON of the
+     * message then does not have them. The watch reads them only from the single BG of [getSingleBG]. Before,
+     * each of the 72 points had the texts of the newest reading, which was two thirds of the graph message.
+     * The prediction points of `sendTreatments` have no texts either.
+     */
+    private fun buildGraphPoint(glucoseValue: InMemoryGlucoseValue, lowLine: Double, highLine: Double): EventData.SingleBg =
+        EventData.SingleBg(
+            dataset = 0,
+            timeStamp = glucoseValue.timestamp,
+            sgvLevel = sgvLevel(glucoseValue.recalculated, lowLine, highLine),
+            sgv = glucoseValue.recalculated,
+            high = highLine,
+            low = lowLine
+        )
 
     // The entries used to carry the send time. Nothing on the watch reads it, but the watch only
     // writes a list and refreshes its tile when the serialized list differs from the stored one - and
@@ -1952,7 +1969,12 @@ class DataHandlerMobile(
         return deltaStringDetailed
     }
 
-    private fun getSingleBG(glucoseValue: InMemoryGlucoseValue): EventData.SingleBg {
+    /** 1 for a value above the high line, -1 for one below the low line, else 0. All in mg/dL. */
+    private fun sgvLevel(mgdl: Double, lowLine: Double, highLine: Double): Long =
+        if (mgdl > highLine) 1L else if (mgdl < lowLine) -1L else 0L
+
+    // internal, not private, so the test can drive it without the rest of resendData.
+    internal fun getSingleBG(glucoseValue: InMemoryGlucoseValue): EventData.SingleBg {
         val glucoseStatus = glucoseStatusProvider.getGlucoseStatusData(true)
         val units = profileFunction.getUnits()
         val lowLine = profileUtil.convertToMgdl(preferences.get(UnitDoubleKey.OverviewLowMark), units)
@@ -1981,7 +2003,7 @@ class DataHandlerMobile(
             deltaDetailed = glucoseStatus?.let { deltaStringDetailed(it.delta, it.delta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
             avgDelta = glucoseStatus?.let { deltaString(it.shortAvgDelta, it.shortAvgDelta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
             avgDeltaDetailed = glucoseStatus?.let { deltaStringDetailed(it.shortAvgDelta, it.shortAvgDelta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
-            sgvLevel = if (glucoseValue.recalculated > highLine) 1L else if (glucoseValue.recalculated < lowLine) -1L else 0L,
+            sgvLevel = sgvLevel(glucoseValue.recalculated, lowLine, highLine),
             sgv = glucoseValue.recalculated,
             high = highLine,
             low = lowLine,

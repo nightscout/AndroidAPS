@@ -343,7 +343,7 @@ sealed class ProfileSealed(
     override fun getProfileIsfMgdl(): Double =
         toMgdl(isfBlocks.blockValueBySeconds(MidnightTime.secondsFromMidnight(SystemTimeZone.current()), 100.0 / percentage, timeshift), units)
 
-    override fun getIsfMgdl(caller: String): Double =
+    override suspend fun getIsfMgdl(caller: String): Double =
         if (aps?.usingDynamicIsf() ?: error("APS not defined"))
             aps.getIsfMgdl(this, caller) ?: toMgdl(isfBlocks.blockValueBySeconds(MidnightTime.secondsFromMidnight(SystemTimeZone.current()), 100.0 / percentage, timeshift), units)
         else getProfileIsfMgdl()

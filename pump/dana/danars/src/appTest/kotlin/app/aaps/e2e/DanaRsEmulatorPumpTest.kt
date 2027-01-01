@@ -96,10 +96,10 @@ class DanaRsEmulatorPumpTest {
         pluginStore.plugins = pluginList
         config.initCompleted()
 
-        // setPluginEnabledBlocking (@TestOnly) runs onStart via runBlocking, unlike
+        // setPluginEnabledDirectly (@TestOnly) returns when onStart has ended, unlike
         // setPluginEnabled/performPluginSwitch which launch it on pluginScope. onStart is what
         // gives the plugin its DanaRSService.
-        danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
         // Loads mDeviceAddress/mDeviceName from the preferences seeded above.
         danaRSPlugin.changePump()
 
@@ -167,7 +167,7 @@ class DanaRsEmulatorPumpTest {
         val _ = runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
         // Stop the driver before the component dies: onStop drops its service, so nothing of this
         // test's graph talks to the pump after the test.
-        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, false) } }
         // SharedPreferences outlive the graph, so don't leave sibling instrumented tests
         // in this process believing a Dana pump is configured.
         val _ = runCatching {

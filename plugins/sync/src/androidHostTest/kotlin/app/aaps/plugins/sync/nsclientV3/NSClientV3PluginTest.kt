@@ -941,7 +941,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             .thenReturn(Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections())))
         whenever(receiverDelegate.blockingReason).thenReturn("Block")
 
-        sut.setPluginEnabledBlocking(PluginType.SYNC, true)
+        runBlocking { sut.setPluginEnabledDirectly(PluginType.SYNC, true) }
 
         val order = inOrder(nsLoadExecutor, nsConnection)
         order.verify(nsLoadExecutor).cancel()

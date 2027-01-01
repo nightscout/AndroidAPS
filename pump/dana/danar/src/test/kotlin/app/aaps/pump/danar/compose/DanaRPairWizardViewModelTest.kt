@@ -27,6 +27,7 @@ import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
@@ -176,13 +177,14 @@ internal class DanaRPairWizardViewModelTest {
         sut.updatePassword("1234")
 
         sut.pair()
+        testDispatcher.scheduler.runCurrent()
 
         val state = sut.uiState.value
         assertThat(state.step).isEqualTo(PairWizardStep.CONNECTING)
         assertThat(state.isConnecting).isTrue()
         verify(preferences).put(DanaStringNonKey.RName, DEVICE_NAME)
         verify(preferences).put(DanaIntNonKey.Password, 1234)
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
     }
 
     @Test
@@ -190,9 +192,10 @@ internal class DanaRPairWizardViewModelTest {
         sut.updatePassword("1234")
 
         sut.pair()
+        testDispatcher.scheduler.runCurrent()
 
         assertThat(sut.uiState.value.step).isEqualTo(PairWizardStep.CONFIGURE)
-        verify(pumpSync, never()).connectNewPump(true)
+        verifyBlocking(pumpSync, never()) { connectNewPump(true) }
     }
 
     @Test
@@ -200,9 +203,10 @@ internal class DanaRPairWizardViewModelTest {
         sut.onDeviceSelected(BondedDevice(name = DEVICE_NAME, address = DEVICE_ADDRESS))
 
         sut.pair()
+        testDispatcher.scheduler.runCurrent()
 
         assertThat(sut.uiState.value.step).isEqualTo(PairWizardStep.CONFIGURE)
-        verify(pumpSync, never()).connectNewPump(true)
+        verifyBlocking(pumpSync, never()) { connectNewPump(true) }
     }
 
     // ---- pairing state machine (onPumpStatusUpdate) ---------------------------------------------

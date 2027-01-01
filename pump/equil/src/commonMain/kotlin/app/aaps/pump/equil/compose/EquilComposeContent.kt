@@ -26,6 +26,7 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 
 class EquilComposeContent(
     private val pluginName: String,
@@ -61,9 +62,17 @@ class EquilComposeContent(
                 }
             }
         }
-        // Restore overview toolbar when not in wizard
-        LaunchedEffect(showWizardWorkflow) {
-            if (!showWizardWorkflow) {
+        val historyTitle = stringResource(EquilStrings.equil_title_history_events)
+        val historyNavIcon: @Composable () -> Unit = {
+            IconButton(onClick = { showHistory = false }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
+            }
+        }
+        // The wizard sets its own toolbar
+        LaunchedEffect(showWizardWorkflow, showHistory) {
+            if (showHistory) {
+                setToolbarConfig(ToolbarConfig(title = historyTitle, navigationIcon = historyNavIcon, actions = {}))
+            } else if (!showWizardWorkflow) {
                 setToolbarConfig(
                     ToolbarConfig(
                         title = pluginName,
@@ -119,10 +128,7 @@ class EquilComposeContent(
 
         if (showHistory) {
             val historyViewModel: EquilHistoryViewModel = metroViewModel()
-            EquilHistoryScreen(
-                viewModel = historyViewModel,
-                onNavigateBack = { showHistory = false }
-            )
+            EquilHistoryScreen(viewModel = historyViewModel)
         } else if (showWizardWorkflow) {
             KeepScreenOnEffect()
 

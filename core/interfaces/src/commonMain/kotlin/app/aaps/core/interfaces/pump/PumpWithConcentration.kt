@@ -24,6 +24,6 @@ interface PumpWithConcentration : Pump {
      *
      * @return true if pump is running the same profile as in param
      */
-    fun isThisProfileSet(profile: EffectiveProfile): Boolean
+    suspend fun isThisProfileSet(profile: EffectiveProfile): Boolean
 
 }

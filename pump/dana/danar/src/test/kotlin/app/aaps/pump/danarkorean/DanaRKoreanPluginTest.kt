@@ -73,7 +73,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
 
     @Test @Throws(Exception::class)
     fun basalRateShouldBeLimited() {
-        danaRPlugin.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { danaRPlugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
         danaPump.maxBasal = 0.8
         // cU-domain limit (PumpPluginConstraints); reasons are logged, not surfaced.
         val result = danaRPlugin.applyBasalConstraints(PumpRate(Double.MAX_VALUE))

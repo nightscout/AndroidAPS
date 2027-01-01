@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
@@ -336,26 +335,26 @@ abstract class PluginBase(
     }
 
     /**
-     * Version of setPluginEnabled used for testing only.
-     * OnStart/OnStop is called directly.
+     * Version of [setPluginEnabled] used for testing only.
+     * [onStart] / [onStop] run here, in the coroutine of the caller, and are over when this returns.
      *
      * Deliberately NOT routed through [runPhase]: a test that makes `onStart` throw must see the throw,
      * not a swallowed one and a notification. ~30 unit tests and the pump emulator tests use this.
      */
-    fun setPluginEnabledBlocking(type: PluginType, newState: Boolean) {
+    suspend fun setPluginEnabledDirectly(type: PluginType, newState: Boolean) {
         if (type == pluginDescription.mainType) {
             if (newState) { // enabling plugin
                 if (state != State.ENABLED) {
                     onStateChange(type, state, State.ENABLED)
                     state = State.ENABLED
                     aapsLogger.debug(LTag.CORE, "Starting: $name")
-                    runBlocking { onStart() }
+                    onStart()
                 }
             } else { // disabling plugin
                 if (state == State.ENABLED) {
                     onStateChange(type, state, State.DISABLED)
                     state = State.DISABLED
-                    runBlocking { onStop() }
+                    onStop()
                     aapsLogger.debug(LTag.CORE, "Stopping: $name")
                 }
             }

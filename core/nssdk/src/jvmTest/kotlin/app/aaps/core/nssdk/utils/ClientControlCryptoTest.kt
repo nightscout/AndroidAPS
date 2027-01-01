@@ -5,6 +5,7 @@ import app.aaps.core.nssdk.localmodel.clientcontrol.AckPhase
 import app.aaps.core.nssdk.localmodel.clientcontrol.AckStatus
 import app.aaps.core.nssdk.localmodel.clientcontrol.SignedEnvelope
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
 class ClientControlCryptoTest {
@@ -18,7 +19,7 @@ class ClientControlCryptoTest {
     ) = SignedEnvelope(clientId, counter, timestamp, type, payload, signature = "")
 
     @Test
-    fun signVerifyRoundtrip() {
+    fun signVerifyRoundtrip() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signEnvelope(secret, draft())
         assertThat(signed.signature).isNotEmpty()
@@ -26,13 +27,13 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun verifyRejectsWrongSecret() {
+    fun verifyRejectsWrongSecret() = runTest {
         val signed = ClientControlCrypto.signEnvelope(ClientControlCrypto.newSecretBytes(), draft())
         assertThat(ClientControlCrypto.verifyEnvelope(ClientControlCrypto.newSecretBytes(), signed)).isFalse()
     }
 
     @Test
-    fun verifyRejectsTamperedPayload() {
+    fun verifyRejectsTamperedPayload() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signEnvelope(secret, draft(payload = "original"))
         val tampered = signed.copy(payload = "tampered")
@@ -40,7 +41,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun verifyRejectsTamperedCounter() {
+    fun verifyRejectsTamperedCounter() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signEnvelope(secret, draft(counter = 5L))
         val tampered = signed.copy(counter = 6L)
@@ -48,7 +49,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun verifyRejectsTamperedType() {
+    fun verifyRejectsTamperedType() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signEnvelope(secret, draft(type = "hello"))
         val tampered = signed.copy(type = "scene.stop")
@@ -56,7 +57,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun signatureIsDeterministicForSameInput() {
+    fun signatureIsDeterministicForSameInput() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val a = ClientControlCrypto.signEnvelope(secret, draft())
         val b = ClientControlCrypto.signEnvelope(secret, draft())
@@ -142,7 +143,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun verifyRejectsTamperedWantsAck() {
+    fun verifyRejectsTamperedWantsAck() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signEnvelope(secret, draft().copy(wantsAck = false))
         val tampered = signed.copy(wantsAck = true)
@@ -150,7 +151,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun verifyRejectsTamperedValidUntil() {
+    fun verifyRejectsTamperedValidUntil() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signEnvelope(secret, draft().copy(validUntil = 1_000L))
         val tampered = signed.copy(validUntil = 9_999_999L)
@@ -170,7 +171,7 @@ class ClientControlCryptoTest {
     ) = AckEnvelope(clientId, commandCounter, phase, status, reason, payload, timestamp, signature = "")
 
     @Test
-    fun ackSignVerifyRoundtrip() {
+    fun ackSignVerifyRoundtrip() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signAck(secret, ackDraft(status = AckStatus.Failed, reason = "no active profile"))
         assertThat(signed.signature).isNotEmpty()
@@ -178,13 +179,13 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun ackVerifyRejectsWrongSecret() {
+    fun ackVerifyRejectsWrongSecret() = runTest {
         val signed = ClientControlCrypto.signAck(ClientControlCrypto.newSecretBytes(), ackDraft())
         assertThat(ClientControlCrypto.verifyAck(ClientControlCrypto.newSecretBytes(), signed)).isFalse()
     }
 
     @Test
-    fun ackVerifyRejectsTamperedStatus() {
+    fun ackVerifyRejectsTamperedStatus() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signAck(secret, ackDraft(status = AckStatus.Failed))
         val tampered = signed.copy(status = AckStatus.Ok)
@@ -192,7 +193,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun ackVerifyRejectsTamperedCounter() {
+    fun ackVerifyRejectsTamperedCounter() = runTest {
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signAck(secret, ackDraft(commandCounter = 7L))
         val tampered = signed.copy(commandCounter = 8L)
@@ -218,7 +219,7 @@ class ClientControlCryptoTest {
     }
 
     @Test
-    fun ackVerifyRejectsTamperedPayload() {
+    fun ackVerifyRejectsTamperedPayload() = runTest {
         // A forged dose must be no more believable than a forged "Ok" — the payload is HMAC-covered.
         val secret = ClientControlCrypto.newSecretBytes()
         val signed = ClientControlCrypto.signAck(secret, ackDraft(status = AckStatus.Ok, payload = "{\"bolusId\":42,\"insulin\":1.0}"))

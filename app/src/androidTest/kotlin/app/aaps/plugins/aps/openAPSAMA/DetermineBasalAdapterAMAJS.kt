@@ -159,7 +159,7 @@ class DetermineBasalAdapterAMAJS(private val scriptReader: ScriptReader, private
 
     @Suppress("SpellCheckingInspection")
     @Throws(JSONException::class)
-    override fun setData(
+    override suspend fun setData(
         profile: Profile,
         maxIob: Double,
         maxBasal: Double,

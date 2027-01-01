@@ -354,9 +354,7 @@ class DanaRSPairWizardViewModel(
         finished = true
         _events.tryEmit(PairWizardEvent.Finish)
 
-        // Not on the main thread: connectNewPump() waits for the database (runBlocking) and blocked the
-        // Finish button for seconds, up to an ANR. Application scope, not viewModelScope: the work must
-        // finish even when the wizard screen is closed.
+        // Application scope, not viewModelScope: the work must finish even when the wizard screen is closed.
         appScope.launch {
             // The name is the serial number of the pump
             val previousName = preferences.get(DanaStringNonKey.RsName)

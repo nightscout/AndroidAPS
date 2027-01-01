@@ -268,7 +268,7 @@ class RunningConfigurationImpl(
     }
 
     // called in NSClient mode only — apply the cold config doc (everything except the hot state).
-    override fun applyCold(configuration: NSRunningConfiguration) {
+    override suspend fun applyCold(configuration: NSRunningConfiguration) {
         if (!config.AAPSCLIENT) {
             aapsLogger.error(LTag.CORE, "applyCold called on non-client build — ignored")
             return
