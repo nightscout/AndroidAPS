@@ -1,8 +1,8 @@
 package app.aaps.pump.tandem.common.database.data
 
+import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
@@ -10,6 +10,7 @@ import app.aaps.pump.common.driver.history.PumpHistoryPeriod
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
 import app.aaps.pump.tandem.common.data.defs.QualifyingEventsRange
 import app.aaps.pump.tandem.common.database.TandemPumpDatabase
+import app.aaps.pump.tandem.common.database.cleanup.PumpDbCleanup
 import app.aaps.pump.tandem.common.database.data.defs.DatabaseQueryParameters
 import app.aaps.pump.tandem.common.database.data.dto.TandemHistoryRecordDto
 import app.aaps.pump.tandem.common.database.data.entity.TandemHistoryRecordEntity
@@ -24,6 +25,10 @@ import java.util.GregorianCalendar
 import java.util.stream.Collectors
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 @SingleIn(AppScope::class)
 @Inject
@@ -33,7 +38,7 @@ class DbDataHandler(
     val rxBus: RxBus,
     val aapsLogger: AAPSLogger,
     val pumpStatus: TandemPumpStatus,
-    val aapsSchedulers: AapsSchedulers,
+    @ApplicationScope private val appScope: CoroutineScope,
     val preferences: Preferences,
     val qualifyingEventHandler: QualifyingEventHandler
 
@@ -46,6 +51,23 @@ class DbDataHandler(
         const val PUMPING_SUSPENDED_TYPE_ID = 11
         const val PUMPING_RESUMED_TYPE_ID = 12
     }
+
+    /** Runs [work] without waiting for it. An error is logged and does not reach the caller. */
+    private fun inBackground(failMessage: String, work: suspend () -> Unit) {
+        appScope.launch {
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(TAG, "$failMessage: ${e.message}", e)
+            }
+        }
+    }
+
+
+    /** Deletes the old records, one time in each app start. The driver start calls it, so only a Tandem user has this file. */
+    fun deleteOldRecords() = inBackground("Tandem Database Cleanup failed") { PumpDbCleanup.runOnce(tandemPumpDatabase) }
 
 
     fun addHistoryLogs(listOfHistoryEntries: MutableCollection<HistoryLog>, debugHistoryDownload: Boolean = false) {
@@ -60,69 +82,54 @@ class DbDataHandler(
 
         aapsLogger.debug(TAG, "${logPrefix}Mapped entities: ${entities.size}")
 
-        tandemPumpDatabase.historyRecordDao().saveAll(entities)
-            .subscribeOn(aapsSchedulers.io)
-            .observeOn(aapsSchedulers.main)
-            .subscribe(
-                { aapsLogger.debug(TAG, "HST: Inserted TandemHistoryRecordEntity/HistoryLog: ${entities.size} ") },
-                { error -> aapsLogger.error(TAG, "HST: Failed to insert TandemHistoryRecordEntity: ${error.message}", error) }
-            )
+        inBackground("HST: Failed to insert TandemHistoryRecordEntity") {
+            tandemPumpDatabase.historyRecordDao().saveAll(entities)
+            aapsLogger.debug(TAG, "HST: Inserted TandemHistoryRecordEntity/HistoryLog: ${entities.size} ")
+        }
     }
 
 
     fun addQualifyingEventRecords(
         listOfEvents: List<TandemQualifyingEventEntity>
     ) {
-
-        tandemPumpDatabase.qualifyingEventsDao().saveAll(listOfEvents)
-            .subscribeOn(aapsSchedulers.io)
-            .observeOn(aapsSchedulers.main)
-            .subscribe(
-                { aapsLogger.debug(TAG, "Inserted QualifyingEvents: ${listOfEvents.size} ") },
-                { error -> aapsLogger.error(TAG, "Failed to insert QualifyingEvents: ${error.message}", error) }
-            )
+        inBackground("Failed to insert QualifyingEvents") {
+            tandemPumpDatabase.qualifyingEventsDao().saveAll(listOfEvents)
+            aapsLogger.debug(TAG, "Inserted QualifyingEvents: ${listOfEvents.size} ")
+        }
     }
 
 
     fun addSiteChange(
         tandemSiteChangeEntity: TandemSiteChangeEntity
     ) {
-        tandemPumpDatabase.siteChangeDao()
-            .save(tandemSiteChangeEntity)
-            .subscribeOn(aapsSchedulers.io)
-            .observeOn(aapsSchedulers.main)
-            .subscribe(
-                { aapsLogger.debug(TAG, "Inserted SiteChange Record") },
-                { error -> aapsLogger.error(TAG, "Failed to insert SiteChange: ${error.message}", error) }
-            )
+        inBackground("Failed to insert SiteChange") {
+            tandemPumpDatabase.siteChangeDao().save(tandemSiteChangeEntity)
+            aapsLogger.debug(TAG, "Inserted SiteChange Record")
+        }
     }
 
 
     fun updateSiteChangeWithStoredTrue(siteChangeRecord: TandemSiteChangeEntity) {
-        tandemPumpDatabase.siteChangeDao()
-            .updateSiteChangeWithStoredInEventTrue(siteChangeRecord.id)
-            .subscribeOn(aapsSchedulers.io)
-            .observeOn(aapsSchedulers.main)
-            .subscribe(
-                { aapsLogger.debug(TAG, "Updated SiteChange Record [id=${siteChangeRecord.id}]") },
-                { error -> aapsLogger.error(TAG, "Failed to update SiteChange[id=${siteChangeRecord.id}]: ${error.message}", error) }
-            )
+        inBackground("Failed to update SiteChange[id=${siteChangeRecord.id}]") {
+            tandemPumpDatabase.siteChangeDao().updateSiteChangeWithStoredInEventTrue(siteChangeRecord.id)
+            aapsLogger.debug(TAG, "Updated SiteChange Record [id=${siteChangeRecord.id}]")
+        }
     }
 
 
-    fun getUnassignedSiteChanges() : List<TandemSiteChangeEntity> {
+    suspend fun getUnassignedSiteChanges() : List<TandemSiteChangeEntity> {
         return tandemPumpDatabase.siteChangeDao()
             .allNotStoredWithSerialBlocking(pumpStatus.serialNumber)
     }
 
-    fun getLatestHistorySequenceIds(limit: Int): Set<Long> {
-        return tandemPumpDatabase.historyRecordDao()
+    fun getLatestHistorySequenceIds(limit: Int): Set<Long> = runBlocking {
+        tandemPumpDatabase.historyRecordDao()
             .getLatestSequenceIdsBlocking(pumpStatus.serialNumber.toInt(), limit)
             .toSet()
     }
 
-    fun getMaxHistorySequenceId(): Long? {
-        return tandemPumpDatabase.historyRecordDao()
+    fun getMaxHistorySequenceId(): Long? = runBlocking {
+        tandemPumpDatabase.historyRecordDao()
             .getMaxSequenceIdBlocking(pumpStatus.serialNumber.toInt())
     }
 
@@ -160,7 +167,7 @@ class DbDataHandler(
 
         var qeItems = if (qeRange==QualifyingEventsRange.LAST_15_ITEMS) {
             itemLimit = 15
-            tandemPumpDatabase.qualifyingEventsDao().getLast30ItemsWithSerialBlocking(pumpStatus.serialNumber.toInt())
+            runBlocking { tandemPumpDatabase.qualifyingEventsDao().getLast30ItemsWithSerialBlocking(pumpStatus.serialNumber.toInt()) }
         } else {
             val gcNow = GregorianCalendar()
             when (qeRange) {
@@ -170,7 +177,7 @@ class DbDataHandler(
                 QualifyingEventsRange.LAST_24_HOURS -> gcNow.add(GregorianCalendar.HOUR_OF_DAY, -24)
                 //QualifyingEventsRange.LAST_15_ITEMS -> { }
             }
-            tandemPumpDatabase.qualifyingEventsDao().allSinceWithSerialBlocking(pumpStatus.serialNumber.toInt(), gcNow.timeInMillis)
+            runBlocking { tandemPumpDatabase.qualifyingEventsDao().allSinceWithSerialBlocking(pumpStatus.serialNumber.toInt(), gcNow.timeInMillis) }
         }
 
         qeItems = qualifyingEventHandler.filterQualifyingEventsAndLimit(qeItems, itemLimit)
@@ -225,8 +232,10 @@ class DbDataHandler(
 
         aapsLogger.error(TAG, "HST: Get History (serial=${pumpStatus.serialNumber.toInt()}, since=${gc.timeInMillis}")
 
-        val entities = tandemPumpDatabase.historyRecordDao()
-            .allSinceWithSerialBlocking(pumpStatus.serialNumber.toInt(), gc.timeInMillis)
+        val entities = runBlocking {
+            tandemPumpDatabase.historyRecordDao()
+                .allSinceWithSerialBlocking(pumpStatus.serialNumber.toInt(), gc.timeInMillis)
+        }
 
         aapsLogger.error(TAG, "HST: Get Entities: ${entities.size}")
 
@@ -268,18 +277,10 @@ class DbDataHandler(
             "Database Statistics - Tandem Database\n" +
             "======================================\n")
 
-        tandemPumpDatabase.qualifyingEventsDao().getEventsCount()
-            .subscribeOn(aapsSchedulers.io)
-            .observeOn(aapsSchedulers.main)
-            .subscribe { count: Long ->
-                aapsLogger.error(LTag.PUMPCOMM, " Qualifying Events - $count") }
-
-        tandemPumpDatabase.historyRecordDao().getHistoryCount()
-        .subscribeOn(aapsSchedulers.io)
-        .observeOn(aapsSchedulers.main)
-        .subscribe { count: Long ->
-            aapsLogger.error(LTag.PUMPCOMM, " History Records - $count") }
-
+        inBackground("Failed to read the database statistics") {
+            aapsLogger.error(LTag.PUMPCOMM, " Qualifying Events - ${tandemPumpDatabase.qualifyingEventsDao().getEventsCount()}")
+            aapsLogger.error(LTag.PUMPCOMM, " History Records - ${tandemPumpDatabase.historyRecordDao().getHistoryCount()}")
+        }
     }
 
 

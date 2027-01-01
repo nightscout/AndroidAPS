@@ -663,6 +663,10 @@ Robolectric (see group 2 below); no emulator. They pass on CI with `853068e084` 
     purpose (user, 2026-12-21). The `*_Impl` classes and the auto-migrations (644 lines) run only with a real Room
     database (Robolectric or an instrumented test); not done. The CI coverage report does not leave `*_Impl` out
     (`buildSrc/.../jacoco-aggregation.gradle.kts`), so they count on Codecov.
+  - **Room 3 (2027-01-01):** the database moved to Room 3 with dev41. The DAO functions are `suspend`, and RxJava is no
+    longer used here. The mock tests stay. `TandemPumpDatabaseFileTest` (7) is new and opens real files: files of
+    versions 1, 4 and 5 keep their records, and each DAO query runs. It is needed because a failed migration makes the
+    file empty (`fallbackToDestructiveMigration`) and the user sees no error.
 - **Not covered, on purpose:** the connect timeouts of `TandemPumpCommunicationManager` (30 s, 60 s, 180 s) and the
   watchdog of `HistoryRetriever`; they read the clock and sleep directly, so a test would wait that long. The
   pumpX2 link (`PumpX2TandemLink`, see T2).
@@ -801,7 +805,7 @@ tests 80.9 %):
    exception), `di` 0 of 12. Need an Android runtime or the radio; the scenarios run the service on CircleCI. No unit
    tests planned.
 4. **Room generated code (644 lines, checked 2026-12-21).** The DAO `*_Impl` classes (536), `TandemPumpDatabase_Impl`
-   (102) and the two auto-migrations (6). Need a real Room database; not done (the user chose mocks only). Counted on
+   (102) and the two auto-migrations (6). `TandemPumpDatabaseFileTest` runs them since 2027-01-01 (not measured). Counted on
    Codecov (`*_Impl` is not excluded).
 
 Small gaps (about 120 lines): done 2026-12-18 with group 1. Left: about 20 lines in classes with only a constructor

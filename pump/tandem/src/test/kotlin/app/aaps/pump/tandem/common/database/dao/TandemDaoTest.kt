@@ -3,7 +3,7 @@ package app.aaps.pump.tandem.common.database.dao
 import app.aaps.pump.tandem.common.database.TandemPumpDatabase
 import app.aaps.pump.tandem.common.database.data.entity.TandemHistoryRecordEntity
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.CALLS_REAL_METHODS
 import org.mockito.kotlin.UseConstructor
@@ -26,7 +26,7 @@ class TandemDaoTest {
         mock(useConstructor = UseConstructor.parameterless(), defaultAnswer = CALLS_REAL_METHODS)
 
     @Test
-    fun `history record dao is made with its constructor and gives what the query gives`() {
+    fun `history record dao is made with its constructor and gives what the query gives`(): Unit = runBlocking {
         val record = TandemHistoryRecordEntity(
             sequenceId = 10L, pumpSerial = 1234, typeId = 5, pumpTime = 1000L, payload = byteArrayOf(1, 2),
             createdAt = 1000L, updatedAt = 1000L
@@ -39,19 +39,19 @@ class TandemDaoTest {
     }
 
     @Test
-    fun `qualifying events dao is made with its constructor and gives what the query gives`() {
+    fun `qualifying events dao is made with its constructor and gives what the query gives`(): Unit = runBlocking {
         val dao: TandemQualifyingEventsDao = realDao()
-        doReturn(Single.just(3L)).whenever(dao).getEventsCount()
+        doReturn(3L).whenever(dao).getEventsCount()
 
-        assertThat(dao.getEventsCount().blockingGet()).isEqualTo(3L)
+        assertThat(dao.getEventsCount()).isEqualTo(3L)
     }
 
     @Test
-    fun `site change dao is made with its constructor and gives what the query gives`() {
+    fun `site change dao is made with its constructor and gives what the query gives`(): Unit = runBlocking {
         val dao: TandemSiteChangeDao = realDao()
-        doReturn(Single.just(2L)).whenever(dao).getSiteChangesCount()
+        doReturn(2L).whenever(dao).getSiteChangesCount()
 
-        assertThat(dao.getSiteChangesCount().blockingGet()).isEqualTo(2L)
+        assertThat(dao.getSiteChangesCount()).isEqualTo(2L)
     }
 
     @Test

@@ -10,6 +10,8 @@ import app.aaps.pump.common.driver.history.PumpHistoryPeriod
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
 import app.aaps.pump.tandem.common.data.defs.QualifyingEventsRange
 import app.aaps.pump.tandem.common.database.TandemPumpDatabase
+import app.aaps.pump.tandem.common.database.cleanup.PumpDbCleanupTest
+import app.aaps.pump.tandem.common.database.dao.TandemCleanupDao
 import app.aaps.pump.tandem.common.database.dao.TandemHistoryRecordDao
 import app.aaps.pump.tandem.common.database.dao.TandemQualifyingEventsDao
 import app.aaps.pump.tandem.common.database.dao.TandemSiteChangeDao
@@ -21,7 +23,6 @@ import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 import app.aaps.shared.tests.AAPSLoggerTest
-import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistoryLog
@@ -30,8 +31,8 @@ import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.PumpingResumedHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.PumpingSuspendedHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.TempRateActivatedHistoryLog
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -53,7 +54,7 @@ import java.util.GregorianCalendar
  * Tests for [DbDataHandler]: what it writes to and reads from the DAOs of the Tandem database.
  *
  * The database and the DAOs are mocks. The converter is real, so the history entities are the
- * same as the driver makes them. The schedulers run at once ([TestAapsSchedulers]).
+ * same as the driver makes them. The scope is unconfined, so a write runs at once.
  */
 @ExtendWith(MockitoExtension::class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -68,6 +69,7 @@ class DbDataHandlerTest {
     @Mock lateinit var historyDao: TandemHistoryRecordDao
     @Mock lateinit var qeDao: TandemQualifyingEventsDao
     @Mock lateinit var siteChangeDao: TandemSiteChangeDao
+    @Mock lateinit var cleanupDao: TandemCleanupDao
     @Mock lateinit var qualifyingEventHandler: QualifyingEventHandler
 
     private val aapsLogger = AAPSLoggerTest()
@@ -85,8 +87,9 @@ class DbDataHandlerTest {
         whenever(database.historyRecordDao()).thenReturn(historyDao)
         whenever(database.qualifyingEventsDao()).thenReturn(qeDao)
         whenever(database.siteChangeDao()).thenReturn(siteChangeDao)
+        whenever(database.cleanupDao()).thenReturn(cleanupDao)
 
-        sut = DbDataHandler(converter, database, rxBus, aapsLogger, pumpStatus, TestAapsSchedulers(), preferences, qualifyingEventHandler)
+        sut = DbDataHandler(converter, database, rxBus, aapsLogger, pumpStatus, CoroutineScope(Dispatchers.Unconfined), preferences, qualifyingEventHandler)
     }
 
     private fun entityOf(log: HistoryLog): TandemHistoryRecordEntity = converter.getTandemHistoryRecordEntity(log)
@@ -98,8 +101,7 @@ class DbDataHandlerTest {
     // Writes
 
     @Test
-    fun `history logs are converted to entities and saved in one call`() {
-        whenever(historyDao.saveAll(any())).thenReturn(Completable.complete())
+    fun `history logs are converted to entities and saved in one call`(): Unit = runBlocking {
         val logs: MutableCollection<HistoryLog> = mutableListOf(
             TempRateActivatedHistoryLog(TIME, 100, 150f, 1_800_000f, 2, 9),
             BolusCompletedHistoryLog(TIME, 101, 3, 12, 0f, 1f, 1f)
@@ -116,8 +118,8 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a failed history save does not throw`() {
-        whenever(historyDao.saveAll(any())).thenReturn(Completable.error(IllegalStateException("disk full")))
+    fun `a failed history save does not throw`(): Unit = runBlocking {
+        whenever(historyDao.saveAll(any())).thenThrow(IllegalStateException("disk full"))
 
         sut.addHistoryLogs(mutableListOf(CarbEnteredHistoryLog(TIME, 1, 30f)))
 
@@ -125,8 +127,7 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `qualifying events are saved as they are`() {
-        whenever(qeDao.saveAll(any())).thenReturn(Completable.complete())
+    fun `qualifying events are saved as they are`(): Unit = runBlocking {
         val events = listOf(qeEntity("BOLUS_CHANGE"), qeEntity("BATTERY"))
 
         sut.addQualifyingEventRecords(events)
@@ -135,8 +136,8 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a failed qualifying event save does not throw`() {
-        whenever(qeDao.saveAll(any())).thenReturn(Completable.error(IllegalStateException("disk full")))
+    fun `a failed qualifying event save does not throw`(): Unit = runBlocking {
+        whenever(qeDao.saveAll(any())).thenThrow(IllegalStateException("disk full"))
 
         sut.addQualifyingEventRecords(listOf(qeEntity("BG")))
 
@@ -144,8 +145,7 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a site change is saved`() {
-        whenever(siteChangeDao.save(any())).thenReturn(Completable.complete())
+    fun `a site change is saved`(): Unit = runBlocking {
         val record = siteChange(0)
 
         sut.addSiteChange(record)
@@ -154,8 +154,8 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a failed site change save does not throw`() {
-        whenever(siteChangeDao.save(any())).thenReturn(Completable.error(IllegalStateException("disk full")))
+    fun `a failed site change save does not throw`(): Unit = runBlocking {
+        whenever(siteChangeDao.save(any())).thenThrow(IllegalStateException("disk full"))
 
         sut.addSiteChange(siteChange(0))
 
@@ -163,8 +163,7 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a site change is marked as stored by its id`() {
-        whenever(siteChangeDao.updateSiteChangeWithStoredInEventTrue(any())).thenReturn(Completable.complete())
+    fun `a site change is marked as stored by its id`(): Unit = runBlocking {
 
         sut.updateSiteChangeWithStoredTrue(siteChange(31))
 
@@ -172,8 +171,8 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a failed site change update does not throw`() {
-        whenever(siteChangeDao.updateSiteChangeWithStoredInEventTrue(any())).thenReturn(Completable.error(IllegalStateException("locked")))
+    fun `a failed site change update does not throw`(): Unit = runBlocking {
+        whenever(siteChangeDao.updateSiteChangeWithStoredInEventTrue(any())).thenThrow(IllegalStateException("locked"))
 
         sut.updateSiteChangeWithStoredTrue(siteChange(32))
 
@@ -183,7 +182,7 @@ class DbDataHandlerTest {
     // Reads
 
     @Test
-    fun `unassigned site changes are read for the serial of the pump`() {
+    fun `unassigned site changes are read for the serial of the pump`(): Unit = runBlocking {
         val records = listOf(siteChange(1), siteChange(2))
         whenever(siteChangeDao.allNotStoredWithSerialBlocking(SERIAL)).thenReturn(records)
 
@@ -191,21 +190,21 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `the latest sequence ids are read with the limit and returned as a set`() {
+    fun `the latest sequence ids are read with the limit and returned as a set`(): Unit = runBlocking {
         whenever(historyDao.getLatestSequenceIdsBlocking(SERIAL.toInt(), 50)).thenReturn(listOf(10L, 9L, 9L, 8L))
 
         assertThat(sut.getLatestHistorySequenceIds(50)).containsExactly(10L, 9L, 8L)
     }
 
     @Test
-    fun `the max sequence id is read for the serial of the pump`() {
+    fun `the max sequence id is read for the serial of the pump`(): Unit = runBlocking {
         whenever(historyDao.getMaxSequenceIdBlocking(SERIAL.toInt())).thenReturn(4321L)
 
         assertThat(sut.getMaxHistorySequenceId()).isEqualTo(4321L)
     }
 
     @Test
-    fun `the max sequence id is null when there is no history`() {
+    fun `the max sequence id is null when there is no history`(): Unit = runBlocking {
         whenever(historyDao.getMaxSequenceIdBlocking(SERIAL.toInt())).thenReturn(null)
 
         assertThat(sut.getMaxHistorySequenceId()).isNull()
@@ -261,7 +260,7 @@ class DbDataHandlerTest {
     // Qualifying events
 
     @Test
-    fun `the last 15 items range reads the last 30 items and limits them to 15`() {
+    fun `the last 15 items range reads the last 30 items and limits them to 15`(): Unit = runBlocking {
         whenever(preferences.get(TandemStringPreferenceKey.QualifyingEventsRangePref)).thenReturn(QualifyingEventsRange.LAST_15_ITEMS.name)
         val read = listOf(qeEntity("BG"), qeEntity("BOLUS_CHANGE"))
         val filtered = listOf(qeEntity("BOLUS_CHANGE"))
@@ -273,7 +272,7 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `a time range reads the events since that time and does not limit them`() {
+    fun `a time range reads the events since that time and does not limit them`(): Unit = runBlocking {
         val hoursOfRange = mapOf(
             QualifyingEventsRange.LAST_3_HOURS to 3,
             QualifyingEventsRange.LAST_6_HOURS to 6,
@@ -302,16 +301,16 @@ class DbDataHandlerTest {
 
     // History records
 
-    private fun storeHistory(vararg logs: HistoryLog) {
+    private fun storeHistory(vararg logs: HistoryLog): Unit = runBlocking {
         val entities = logs.map { entityOf(it) }
         whenever(historyDao.allSinceWithSerialBlocking(any(), any())).thenReturn(entities)
     }
 
-    private fun sinceOf(period: PumpHistoryPeriod?): Long {
+    private fun sinceOf(period: PumpHistoryPeriod?): Long = runBlocking {
         sut.getHistoryRecords(DatabaseQueryParameters(historyTime = period, groupType = PumpHistoryEntryGroup.All))
         val since = argumentCaptor<Long>()
         verify(historyDao, atLeastOnce()).allSinceWithSerialBlocking(eq(SERIAL.toInt()), since.capture())
-        return since.lastValue
+        since.lastValue
     }
 
     private fun calendarMillis(field: Int, amount: Int): Long = GregorianCalendar().also { it.add(field, amount) }.timeInMillis
@@ -383,7 +382,7 @@ class DbDataHandlerTest {
     }
 
     @Test
-    fun `the group AllNoUnknowns leaves out the logs that pumpX2 does not know`() {
+    fun `the group AllNoUnknowns leaves out the logs that pumpX2 does not know`(): Unit = runBlocking {
         val unknown = TandemHistoryRecordEntity(
             sequenceId = 200, pumpSerial = SERIAL.toInt(), typeId = 4000, pumpTime = 1L,
             payload = ByteArray(26).also { it[0] = 0xA0.toByte(); it[1] = 0x0F }, createdAt = 1L, updatedAt = 1L
@@ -398,12 +397,35 @@ class DbDataHandlerTest {
         assertThat(noUnknowns.map { it.sequenceId }).containsExactly(201L)
     }
 
+    // Cleanup
+
+    @Test
+    fun `the cleanup deletes the old records`(): Unit = runBlocking {
+        PumpDbCleanupTest.resetRanFlag()
+
+        sut.deleteOldRecords()
+
+        verify(cleanupDao).deleteOldHistory(any())
+        verify(cleanupDao).deleteOldQualifying(any())
+        verify(database).truncateWal()
+    }
+
+    @Test
+    fun `a failed cleanup does not throw`(): Unit = runBlocking {
+        PumpDbCleanupTest.resetRanFlag()
+        whenever(cleanupDao.deleteOldHistory(any())).thenThrow(IllegalStateException("locked"))
+
+        sut.deleteOldRecords()
+
+        verify(cleanupDao, never()).deleteOldQualifying(any())
+    }
+
     // Statistics
 
     @Test
-    fun `database statistics read the count of events and of history records`() {
-        whenever(qeDao.getEventsCount()).thenReturn(Single.just(5L))
-        whenever(historyDao.getHistoryCount()).thenReturn(Single.just(17L))
+    fun `database statistics read the count of events and of history records`(): Unit = runBlocking {
+        whenever(qeDao.getEventsCount()).thenReturn(5L)
+        whenever(historyDao.getHistoryCount()).thenReturn(17L)
 
         sut.databaseStatistics()
 

@@ -228,6 +228,7 @@ class TandemMobiPumpPlugin(
     override suspend fun onStart() {
         aapsLogger.debug(LTag.PUMP, model().description + " started (Tandem Mobi) - $version - dev version: ${versionInternal.devVersion}")
         // dbDataHandler.databaseStatistics() // this is just in case we want to debug database
+        dbDataHandler.deleteOldRecords()
 
         PumpHistoryEntryGroup.filterByGroupConfig(PumpTypeGroupConfig.tMobi)
         PumpHistoryPeriod.doTranslation(resourceHelper)

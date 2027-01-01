@@ -53,7 +53,7 @@ dependencies {
 
     // room database
     api(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.rxjava3)
+    implementation(libs.androidx.sqlite.bundled)
     ksp(libs.androidx.room.compiler)
 
     // pumpX2 (tandem comm library)

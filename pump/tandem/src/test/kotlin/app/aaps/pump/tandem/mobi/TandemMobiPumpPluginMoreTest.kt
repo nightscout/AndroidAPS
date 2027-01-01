@@ -282,6 +282,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         plugin.onStart()
 
         verify(context).bindService(any(), any(), any<Int>())
+        verify(dbDataHandler).deleteOldRecords()
 
         firstStatusRead()
         assertThat(plugin.isInitialized()).isTrue()

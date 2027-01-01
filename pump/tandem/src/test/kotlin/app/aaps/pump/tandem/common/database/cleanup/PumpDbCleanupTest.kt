@@ -1,21 +1,19 @@
 package app.aaps.pump.tandem.common.database.cleanup
 
-import android.database.Cursor
-import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.sqlite.db.SupportSQLiteOpenHelper
 import app.aaps.pump.tandem.common.database.TandemPumpDatabase
 import app.aaps.pump.tandem.common.database.dao.TandemCleanupDao
-import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.junit.jupiter.MockitoSettings
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -30,6 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * [PumpDbCleanup] is an object and remembers in a static flag that it ran.
  * The tests set the flag back before each test.
+ *
+ * The database is a mock. What the cleanup does to a real file is tested in `TandemPumpDatabaseFileTest`.
  */
 @ExtendWith(MockitoExtension::class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -37,28 +37,17 @@ class PumpDbCleanupTest {
 
     @Mock lateinit var database: TandemPumpDatabase
     @Mock lateinit var cleanupDao: TandemCleanupDao
-    @Mock lateinit var openHelper: SupportSQLiteOpenHelper
-    @Mock lateinit var sqliteDatabase: SupportSQLiteDatabase
-    @Mock lateinit var cursor: Cursor
-
-    private val schedulers = TestAapsSchedulers()
 
     @BeforeEach
     fun setUp() {
         resetRanFlag()
         whenever(database.cleanupDao()).thenReturn(cleanupDao)
-        whenever(database.openHelper).thenReturn(openHelper)
-        whenever(openHelper.writableDatabase).thenReturn(sqliteDatabase)
-        whenever(sqliteDatabase.query(any<String>())).thenReturn(cursor)
-        whenever(cursor.moveToFirst()).thenReturn(true)
-        whenever(cleanupDao.deleteOldHistory(any())).thenReturn(Completable.complete())
-        whenever(cleanupDao.deleteOldQualifying(any())).thenReturn(Completable.complete())
     }
 
     @Test
-    fun `the first run deletes history older than 44 days and events older than 4 days`() {
+    fun `the first run deletes history older than 44 days and events older than 4 days`(): Unit = runBlocking {
         val before = System.currentTimeMillis()
-        PumpDbCleanup.runOnce(database, schedulers).blockingAwait()
+        PumpDbCleanup.runOnce(database)
         val after = System.currentTimeMillis()
 
         val historyCutoff = argumentCaptor<Long>()
@@ -72,27 +61,18 @@ class PumpDbCleanupTest {
     }
 
     @Test
-    fun `the first run makes a WAL checkpoint and closes the cursor`() {
-        PumpDbCleanup.runOnce(database, schedulers).blockingAwait()
+    fun `the first run makes the WAL file small after the deletes`(): Unit = runBlocking {
+        PumpDbCleanup.runOnce(database)
 
-        verify(sqliteDatabase).query("PRAGMA wal_checkpoint(TRUNCATE)")
-        verify(cursor).moveToFirst()
-        verify(cursor).close()
+        val order = inOrder(cleanupDao, database)
+        order.verify(cleanupDao).deleteOldQualifying(any())
+        order.verify(database).truncateWal()
     }
 
     @Test
-    fun `an empty checkpoint result still closes the cursor`() {
-        whenever(cursor.moveToFirst()).thenReturn(false)
-
-        PumpDbCleanup.runOnce(database, schedulers).blockingAwait()
-
-        verify(cursor).close()
-    }
-
-    @Test
-    fun `the days to keep can be given`() {
+    fun `the days to keep can be given`(): Unit = runBlocking {
         val before = System.currentTimeMillis()
-        PumpDbCleanup.runOnce(database, schedulers, historyDays = 10, qualifyingEventsDays = 1).blockingAwait()
+        PumpDbCleanup.runOnce(database, historyDays = 10, qualifyingEventsDays = 1)
 
         val historyCutoff = argumentCaptor<Long>()
         val qeCutoff = argumentCaptor<Long>()
@@ -104,22 +84,23 @@ class PumpDbCleanupTest {
     }
 
     @Test
-    fun `a second run does nothing`() {
-        PumpDbCleanup.runOnce(database, schedulers).blockingAwait()
+    fun `a second run does nothing`(): Unit = runBlocking {
+        PumpDbCleanup.runOnce(database)
         val otherDatabase: TandemPumpDatabase = mock()
 
-        PumpDbCleanup.runOnce(otherDatabase, schedulers).blockingAwait()
+        PumpDbCleanup.runOnce(otherDatabase)
 
         verifyNoInteractions(otherDatabase)
     }
 
     @Test
-    fun `a failed history delete stops the cleanup before the checkpoint`() {
-        whenever(cleanupDao.deleteOldHistory(any())).thenReturn(Completable.error(IllegalStateException("locked")))
+    fun `a failed history delete stops the cleanup`(): Unit = runBlocking {
+        whenever(cleanupDao.deleteOldHistory(any())).thenThrow(IllegalStateException("locked"))
 
-        PumpDbCleanup.runOnce(database, schedulers).test().assertError(IllegalStateException::class.java)
+        assertThrows<IllegalStateException> { runBlocking { PumpDbCleanup.runOnce(database) } }
 
-        verify(sqliteDatabase, never()).query(any<String>())
+        verify(cleanupDao, never()).deleteOldQualifying(any())
+        verify(database, never()).truncateWal()
     }
 
     companion object {

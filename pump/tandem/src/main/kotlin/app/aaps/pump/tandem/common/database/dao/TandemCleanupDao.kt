@@ -1,14 +1,13 @@
 package app.aaps.pump.tandem.common.database.dao
 
-import androidx.room.Dao
-import androidx.room.Query
-import io.reactivex.rxjava3.core.Completable
+import androidx.room3.Dao
+import androidx.room3.Query
 
 @Dao
 interface TandemCleanupDao {
     @Query("DELETE FROM history_records WHERE pumpTime < :cutoffMs")
-    fun deleteOldHistory(cutoffMs: Long): Completable
+    suspend fun deleteOldHistory(cutoffMs: Long)
 
     @Query("DELETE FROM qualifying_events WHERE dateTime < :cutoffMs")
-    fun deleteOldQualifying(cutoffMs: Long): Completable
+    suspend fun deleteOldQualifying(cutoffMs: Long)
 }
