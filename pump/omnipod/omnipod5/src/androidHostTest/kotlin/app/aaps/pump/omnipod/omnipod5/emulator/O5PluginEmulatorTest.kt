@@ -494,6 +494,46 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
     }
 
+    /**
+     * The pod had sessions that AAPS does not know, for example because the pod state of AAPS is an old one. The pod refuses
+     * the old session number and sends its own. The driver goes on from there, on the same link.
+     */
+    @Test
+    fun `an old session number is corrected by the pod and the next command works`() = runBlocking<Unit> {
+        activate()
+        plugin.disconnect("test")
+        val podNumber = podState.eapAkaSequenceNumber + SESSIONS_AAPS_DOES_NOT_KNOW
+        emulator.state.sessionNumber = podNumber
+
+        plugin.getPumpStatus("test")
+
+        assertThat(podState.eapAkaSequenceNumber).isEqualTo(podNumber + 1)
+        assertThat(emulator.state.sessionNumber).isEqualTo(podNumber + 1)
+        assertThat(plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isTrue()
+        assertThat(pod.state().tempBasal?.absolute).isEqualTo(1.0)
+    }
+
+    /**
+     * The pod took the session request, but its answer is lost. The driver keeps a session number only when the session is
+     * there, so it asks again with the number that the pod took already.
+     */
+    @Test
+    fun `a lost session answer is corrected at the next connection`() = runBlocking<Unit> {
+        activate()
+        plugin.disconnect("test")
+        val before = podState.eapAkaSequenceNumber
+        assertThat(emulator.loseNextSessionAnswer()).isTrue()
+        plugin.getPumpStatus("test")
+        assertThat(emulator.state.sessionNumber).isEqualTo(before + 1)
+        assertThat(podState.eapAkaSequenceNumber).isEqualTo(before)
+
+        plugin.getPumpStatus("test")
+
+        // The pod refused before + 1, because it took that number already.
+        assertThat(podState.eapAkaSequenceNumber).isEqualTo(before + 2)
+        assertThat(emulator.state.sessionNumber).isEqualTo(before + 2)
+    }
+
     private suspend fun readUntilTheNextNumberIsTheLastProgrammingNumber() {
         repeat(SEQUENCE_NUMBERS) {
             val last = checkNotNull(podState.sequenceNumberOfLastProgrammingCommand).toInt() and 0x0f
@@ -506,6 +546,7 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
     private companion object {
 
         const val MINUTE_MS = 60_000L
+        const val SESSIONS_AAPS_DOES_NOT_KNOW = 5
         const val MINUTES_WITHOUT_CONTACT = 45L
         const val BOLUS_UNITS = 2.0
 

@@ -48,7 +48,8 @@ driver has moved, remove it from "Drivers still on version 1" at the end.
   pairing in a state that Gson saved, with joda fields in it. The move to kotlinx reads it
   (`EquilStateJsonTest`, with states from a phone log). Then the real phone must show the pump as paired
   after the update, and after one more app start, which reads the state that kotlinx saved.
-- No driver change is pushed before its real-pump test. The full gate runs before each push.
+- No driver change is pushed before its real-pump test. Run the checks of
+  `CLAUDE.md`, "Verify Before You Push", before each push.
 
 ## Order of work
 
