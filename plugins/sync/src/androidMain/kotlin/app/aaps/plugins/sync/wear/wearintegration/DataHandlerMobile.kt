@@ -52,6 +52,7 @@ import app.aaps.core.interfaces.overview.wasGivenForRun
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -148,6 +149,13 @@ private const val HEALTH_EVENT_QUIET_PERIOD_MS = 500L
  */
 private const val WEAR_GRAPH_HOURS = 6L
 
+/**
+ * How long the profile picker of the watch counts as open after it asked for its data again. In this time the
+ * phone sends the data by itself when the profile in force changes. The pump takes a profile switch in some
+ * seconds, and a pump that is hard to reach in some minutes.
+ */
+private const val PROFILE_PICKER_OPEN_MS = 5 * 60_000L
+
 @SingleIn(AppScope::class)
 @Inject
 class DataHandlerMobile(
@@ -197,7 +205,8 @@ class DataHandlerMobile(
     private val clientControlDispatcher: ClientControlActionDispatcher,
     private val insulinNowProvider: InsulinNowProvider,
     private val overviewDataCache: OverviewDataCache,
-    private val smbSwitch: SmbSwitch
+    private val smbSwitch: SmbSwitch,
+    private val profileRepository: ProfileRepository
 ) {
 
     // App lifetime: this is a @Singleton that subscribes in init and
@@ -308,7 +317,7 @@ class DataHandlerMobile(
         onControlEvent<EventData.RunningModeSelected> { handleRunningModeSelected(it) }
         onControlEvent<EventData.RunningModeConfirmed> { handleRunningModeConfirmed(it) }
         onEvent<EventData.ActionTddStatus> { handleTddStatus() }
-        onEvent<EventData.ActionProfileSwitchSendInitialData> { handleProfileSwitchSendInitialData() }
+        onEvent<EventData.ActionProfileSwitchSendInitialData> { handleProfileSwitchSendInitialData(it.use) }
         onControlEvent<EventData.ActionProfileSwitchPreCheck> { handleProfileSwitchPreCheck(it) }
         onControlEvent<EventData.ActionProfileSwitchConfirmed> {
             // Commit the parked profile switch through the role-transparent relay (MASTER → local applyProfileSwitch;
@@ -1102,17 +1111,76 @@ class DataHandlerMobile(
         )
     }
 
-    private suspend fun handleProfileSwitchSendInitialData() {
+    /** Until this time the profile picker of the watch counts as open, see [PROFILE_PICKER_OPEN_MS]. */
+    @Volatile private var profilePickerOpenUntil = 0L
+
+    /**
+     * A profile switch changed in the database: the requested one, or the effective one, which is written when the
+     * pump took a switch or a temporary switch ended. A profile picker that is open on the watch gets the new
+     * data, so it does not show the profile from before the switch.
+     *
+     * The picker asks for its data when the wearer comes back to it, and that is some seconds before the pump has
+     * the new profile. The requested switch counts too: an AAPSClient phone stores the effective switch a moment
+     * before the requested one, which holds the end of a temporary switch.
+     *
+     * Only a watch with the profile picker gets this message, see [handleProfileSwitchSendInitialData]. A watch
+     * from before the picker would open the profile switch dialog for it.
+     */
+    suspend fun onProfileSwitchChanged() {
+        if (dateUtil.now() < profilePickerOpenUntil) sendProfileSwitchData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+    }
+
+    // internal so DataHandlerMobileWearBolusTest can drive it
+    internal suspend fun handleProfileSwitchSendInitialData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        // The picker is open from now on: a menu opened it, or it asks for its data again. Not for OPEN: that is
+        // also what a watch from before the picker sends. A picker that a tile opened asks with REFRESH when it
+        // is new.
+        if (use != EventData.ActionProfileSwitchSendInitialData.Use.OPEN) profilePickerOpenUntil = dateUtil.now() + PROFILE_PICKER_OPEN_MS
+        sendProfileSwitchData(use)
+    }
+
+    /**
+     * True while the pump does not have the requested profile switch yet: the effective switch is then the one from
+     * before the request. [profileInfo] uses the same rule.
+     *
+     * Read from the database, not with `ProfileFunction.isProfileChangePending`. That one reads the profile cache,
+     * and the cache is cleared by another collector of the same database change as [onProfileSwitchChanged], with
+     * no order between the two. It could say "pending" for the switch that the pump took a moment ago.
+     */
+    private suspend fun profileSwitchWaitsForPump(now: Long): Boolean {
+        val inForce = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return false
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now) ?: return false
+        return inForce.timestamp < requested.timestamp
+    }
+
+    private suspend fun sendProfileSwitchData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        // No new data for the open picker while a switch is on its way to the pump. What the picker shows is right
+        // until the pump has the switch, and the new data goes out then (see onProfileSwitchChanged). Data from
+        // these seconds is the profile from before the switch without its end: the wearer saw that for a moment and
+        // took it for a switch with no end.
+        if (use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH && profileSwitchWaitsForPump(dateUtil.now())) return
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
             // The duration is the requested switch's: the EPS has none
             val duration = persistenceLayer.getProfileSwitchActiveAt(dateUtil.now())?.duration ?: 0L
-            sendToWear(EventData.ActionProfileSwitchOpenActivity(T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(), activeProfileSwitch.originalPercentage, duration.toInt()))
-        } else {
+            sendToWear(
+                EventData.ActionProfileSwitchOpenActivity(
+                    timeShift = T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(),
+                    percentage = activeProfileSwitch.originalPercentage,
+                    duration = duration.toInt(),
+                    // For the profile picker of the watch. The watch sends back the name that the wearer picked,
+                    // and the master finds the profile by that name, so a list that is old by then does no harm.
+                    profiles = profileRepository.profile.value?.getProfileList()?.map { it.toString() } ?: emptyList(),
+                    // The same data as the profile card of Loop Status, so the header of the picker shows the same
+                    profile = profileInfo(dateUtil.now(), activeSceneSync.getActiveState()?.scopedRecords),
+                    // Back to the watch: it says what the watch does with this answer
+                    use = use
+                )
+            )
+        } else if (use != EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) {
+            // The picker that is open asked by itself, so the wearer gets no error for it
             sendError(rh.gs(SyncStrings.no_active_profile))
-            return
         }
-
     }
 
     // internal + suspend so DataHandlerMobileWearBolusTest can drive it; routes through the role-transparent relay.
@@ -1123,7 +1191,9 @@ class DataHandlerMobile(
         val label = rh.gs(CoreUiStrings.careportal_profileswitch)
         contacting()
         shipPrepared(
-            batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration)), Sources.Wear, label),
+            // With a name the master switches to that profile of its store, and refuses a name it does not have.
+            // Without one it changes its last switch that has no end, as for a watch without the profile picker.
+            batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration, profileName = command.profileName)), Sources.Wear, label),
             label
         ) { EventData.ActionProfileSwitchConfirmed(it) }
     }
@@ -1486,11 +1556,19 @@ class DataHandlerMobile(
      * switch is in force one millisecond after that, the same rule the phone's profile management
      * uses. A switch the active scene made is marked, so the watch can show the scene's icon beside it.
      *
+     * A requested switch that the pump does not have yet gives none of these: the profile in force is
+     * still the one from before it.
+     *
      * internal so DataHandlerMobileProfileInfoTest can drive it without the whole status builder.
      */
     internal suspend fun profileInfo(now: Long, sceneRecords: ActiveSceneState.ScopedRecords?): ProfileInfo? {
         val switch = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return null
-        val requested = persistenceLayer.getProfileSwitchActiveAt(now)
+        // The effective switch is written when the pump has the requested one, so it is the later of the two.
+        // While the pump still works on a new request, the effective switch is the one from before it. The end,
+        // the profile that returns and the scene mark of that request are then not those of the profile that runs:
+        // the watch showed the old name with the time of the new switch for some seconds. The rule is the one of
+        // profileSwitchWaitsForPump.
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now)?.takeIf { switch.timestamp >= it.timestamp }
         val end = requested?.takeIf { it.duration > 0 }?.end
         // The scene's profile switch id is a local id on both sides: the client resolves it by
         // Nightscout id. The link stored on the effective switch is not: a client gets the master's

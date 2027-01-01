@@ -88,7 +88,7 @@ class DataHandlerMobileUserActionTest : TestBaseWithProfile() {
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
             automation = automation, scenes = mock(), sceneActions = mock(), sceneCardSource = mock(), activeSceneSync = mock(),
             sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
-            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock(), profileRepository = mock()
         )
         // Happy-path gating preconditions. Suspend mocks wrapped in runBlocking — matches the
         // project convention used in SmsCommunicatorPluginTest etc.
