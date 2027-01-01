@@ -1229,7 +1229,7 @@ class G7BleSessionSkeleton(
                     }
                 }
                 if (authResult.certsMissing) {
-                    // Every new attempt would end at the same question of the sensor. Only the user can help.
+                    // Every new attempt would end at the same question of the sensor, until the app has the certificates.
                     fail(msg, fatal = true)
                     return CycleOutcome.Fatal
                 }

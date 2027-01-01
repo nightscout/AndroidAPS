@@ -21,6 +21,7 @@ import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
+import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
@@ -67,6 +68,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
 
     @BeforeEach
     fun setup() = runTest {
+        whenever(certsLoader.isLoaded()).thenReturn(true)
         whenever(certsLoader.load()).thenReturn(true)
         whenever(persistenceLayer.getBgReadingsDataFromTime(any(), any())).thenReturn(emptyList())
         driver = G7CgmDriverStub()
@@ -123,6 +125,28 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         plugin.onStop()
 
         assertThat(plugin.hasRunningWork()).isFalse()
+    }
+
+    /** Issue 5958: a running sensor asked for the certificates, and nothing brought it back. */
+    @Test
+    fun `a sensor that stopped without the certificates is connected again when they are here`() = runTest {
+        whenever(certsLoader.isLoaded()).thenReturn(false)
+        whenever(certsLoader.load()).thenReturn(false)
+        val stopped = CountingDriver()
+        val waiting = pluginWith(FakeHost(stopped))
+        waiting.onStart()
+        verify(certsLoader, timeout(5_000)).load()
+        val atStart = stopped.resumeCalls.get()
+
+        // The internet is back, and the sensor asks.
+        whenever(certsLoader.load()).thenReturn(true)
+        waiting.onError("${G7PairingCerts.MESSAGE_MISSING}: test", fatal = true)
+
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (stopped.resumeCalls.get() == atStart && System.currentTimeMillis() < deadline) Thread.sleep(10L)
+        assertThat(stopped.resumeCalls.get()).isEqualTo(atStart + 1)
+        waiting.onStop()
+        assertThat(waiting.hasRunningWork()).isFalse()
     }
 
     @Test

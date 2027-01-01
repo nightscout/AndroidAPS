@@ -138,8 +138,9 @@ class G7SessionAuthKeks(
                     refusedSavedKey = usedShortAuthPreload,
                 )
             } catch (ipe: KeksInvalidParameterException) {
-                // "Missing QR code": the sensor accepted our code, has no bond with this phone, and the
-                // certificate parts are not there.
+                // "Missing QR code": the sensor accepted our code or our saved key, has no bond with this phone,
+                // and the certificate parts are not there. The saved key is good, so it stays: with it the
+                // session can start again as soon as the parts are here.
                 val certsMissing = ipe.message?.contains("Missing QR", ignoreCase = true) == true
                 return AuthResult(
                     ok = false,
@@ -148,7 +149,6 @@ class G7SessionAuthKeks(
                     } else {
                         "G7_AUTH: ${ipe.message}"
                     },
-                    invalidateSharedKey = certsMissing,
                     certsMissing = certsMissing,
                 )
             } catch (aioobe: KeksArrayIndexOutOfBoundsException) {

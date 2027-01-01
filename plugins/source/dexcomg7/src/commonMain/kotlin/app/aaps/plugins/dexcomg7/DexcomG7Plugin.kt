@@ -47,6 +47,7 @@ import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
+import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateTx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
@@ -499,6 +500,7 @@ class DexcomG7Plugin(
 
         override fun onError(message: String, fatal: Boolean) {
             aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_STAGING: error fatal=$fatal $message")
+            getCertificatesIfMissing(message)
         }
     }
 
@@ -620,10 +622,37 @@ class DexcomG7Plugin(
         }
         watchStagingClock()
         ioScope()?.let { watchHandover.start(it) }
-        // Before a sensor asks: a running sensor can ask to be paired again, and then it is too late for a download.
-        ioScope()?.launch {
+        // Before a sensor asks for them: a running sensor can ask to be paired again at any time.
+        getCertificates()
+    }
+
+    /** The download of the certificates, with its waits. Guarded by [certsJobLock]: both drivers can ask for it. */
+    private var certsJob: Job? = null
+    private val certsJobLock = AapsLock()
+
+    /**
+     * Gets the certificates if those of this release are not here, and tries again until it works. A try that waits is
+     * replaced by one that starts now.
+     *
+     * A sensor that stopped because there were none is connected again when they are here.
+     */
+    private fun getCertificates() = certsJobLock.withLock {
+        certsJob?.cancel()
+        certsJob = ioScope()?.launch {
+            val hadNone = !certsLoader.isLoaded()
             while (!certsLoader.load()) delay(CERTS_RETRY_MS)
+            watchHandover.refresh("certificates")
+            if (hadNone) {
+                // Each does nothing while its session runs, or when it has no sensor.
+                host.existingProductionDriver()?.takeUnless { it.isSessionUp() }?.resumeStoredSession()
+                if (stagingPresent) host.existingStagingDriver()?.takeUnless { it.isSessionUp() }?.resumeStoredSession()
+            }
         }
+    }
+
+    /** A sensor asks for the certificates and they are not here: do not wait for the next try. */
+    private fun getCertificatesIfMissing(message: String) {
+        if (message.startsWith(G7PairingCerts.MESSAGE_MISSING)) getCertificates()
     }
 
     override suspend fun onStop() {
@@ -1201,6 +1230,7 @@ class DexcomG7Plugin(
 
     override fun onError(message: String, fatal: Boolean) {
         aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_ERROR: fatal=$fatal $message")
+        getCertificatesIfMissing(message)
     }
 
     // ---------------- Dual-sensor (staging / pre-soak) ----------------
