@@ -119,6 +119,15 @@ class TandemDataConverterTest : TestBase() {
         assertFalse(bolusData.fullyDelivered)
     }
 
+    /** 285 * 0.001 is 0.28500000000000003, which is 0.29 U on two decimals. The pump gave 0.285 U. */
+    @Test
+    fun getBolusGivesTheExactAmount() {
+        val bolusData = this.unitToTest!!.getBolus(LastBolusStatusV2Response(1, BOLUS_ID, BOLUS_PUMP_SECONDS, 285, 3, 8, 0, 0, 1230)).value!!
+
+        assertEquals(0.285, bolusData.amountImmediateDelivered)
+        assertEquals(1.23, bolusData.amountImmediateRequested)
+    }
+
     @Test
     fun getTempBasalRate() {
         // The pump gives the duration in seconds: 1800 s is 30 min.

@@ -71,8 +71,8 @@ class TandemDataConverter(
 
         val bolusData = BolusData(
             timestamp = message.timestampInstant.toEpochMilli(),
-            amountImmediateDelivered = message.deliveredVolume * 0.001,
-            amountImmediateRequested = message.requestedVolume * 0.001,
+            amountImmediateDelivered = message.deliveredVolume / 1000.0,
+            amountImmediateRequested = message.requestedVolume / 1000.0,
             fullyDelivered = message.deliveredVolume==message.requestedVolume,
             bolusType = bolusType,   // we can't determine if SMB at this point
             bolusId = message.bolusId.toLong(),
