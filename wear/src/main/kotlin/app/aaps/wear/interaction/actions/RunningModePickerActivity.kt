@@ -32,6 +32,9 @@ import kotlinx.coroutines.launch
  * Works standalone: on open it shows the SP-cached list, asks the phone for a fresh
  * [EventData.RunningModeList] and refreshes the rows when the answer arrives.
  *
+ * While it is open it follows the status of the phone: a mode change shows in the header at once, and the
+ * picker asks for the list again, because the modes the wearer can choose depend on the mode in use.
+ *
  * After a choice the picker closes when the complication opened it, and stays when the menu opened
  * it (see `finishAfterChoice`).
  */
@@ -42,6 +45,12 @@ class RunningModePickerActivity : MenuListActivity() {
 
     private var modeList: EventData.RunningModeList? = null
     private var rows: List<PickerRow> = emptyList()
+
+    /** The status the phone sent while the picker is open. The stored status is older and must not replace it. */
+    private var statusFromPhone: EventData.Status? = null
+
+    /** The mode that the header shows, or null before the first status. */
+    private var shownMode: LoopStatusData.LoopMode? = null
 
     private class PickerRow(val label: String, val iconTint: Int, val action: Action)
 
@@ -58,24 +67,50 @@ class RunningModePickerActivity : MenuListActivity() {
                 refreshElements()
                 updateSubtitle()
             }
+        // The phone sends a status when the mode changes: after a choice of the wearer, when the pump has done it,
+        // and after a change on the phone. Without this the picker showed the mode from before the change until
+        // the wearer opened it again.
+        rxBus.toFlow(EventData.Status::class)
+            .collectResilient(lifecycleScope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) {
+                // Only the own dataset counts: the picker cannot change the mode of an external instance
+                if (it.dataset == 0) {
+                    val modeChanged = shownMode != null && it.loopMode != shownMode
+                    statusFromPhone = it
+                    showStatus(it)
+                    // The modes that the wearer can choose depend on the mode in use
+                    if (modeChanged) rxBus.send(EventWearToMobile(EventData.RunningModeRequest(System.currentTimeMillis())))
+                }
+            }
         rxBus.send(EventWearToMobile(EventData.RunningModeRequest(System.currentTimeMillis())))
         updateSubtitle()
     }
 
-    /** Show the current mode under the title, with the remaining time when the mode is temporary. */
+    /**
+     * Shows the mode in use from the newest status: the one the phone sent while the picker is open, or the one in
+     * memory. That one is there for the first frame. Only with none in memory the store is read, and its answer
+     * comes a moment after the screen is drawn.
+     */
     private fun updateSubtitle() {
-        lifecycleScope.launch {
-            val status = complicationDataRepository.complicationData.first().statusData
-            val modeLabel = status.loopMode.labelRes()?.let { getString(it) }
-            val remaining = status.modeEndTime?.let { ((it - System.currentTimeMillis()) / 60_000).toInt() }?.takeIf { it > 0 }
-            subtitle = modeLabel
-            subtitleColor = if (modeLabel != null) status.loopMode.toTextColor() else null
-            subtitleSecondary = if (modeLabel != null && remaining != null)
-                getString(R.string.loop_status_duration_remaining, formatDurationMinutes(this@RunningModePickerActivity, remaining))
-            else null
-            // The scene icon after the remaining time when the active scene set this mode, as in Loop Status
-            subtitleSecondaryIcon = if (subtitleSecondary != null && status.modeFromScene) R.drawable.ic_scene_purple else null
+        val known = statusFromPhone ?: complicationDataRepository.ownStatus
+        if (known != null) showStatus(known)
+        else lifecycleScope.launch {
+            val stored = complicationDataRepository.complicationData.first().statusData
+            showStatus(statusFromPhone ?: stored)
         }
+    }
+
+    /** The mode in use under the title, with the remaining time when the mode is temporary. */
+    private fun showStatus(status: EventData.Status) {
+        shownMode = status.loopMode
+        val modeLabel = status.loopMode.labelRes()?.let { getString(it) }
+        val remaining = status.modeEndTime?.let { ((it - System.currentTimeMillis()) / 60_000).toInt() }?.takeIf { it > 0 }
+        subtitle = modeLabel
+        subtitleColor = if (modeLabel != null) status.loopMode.toTextColor() else null
+        subtitleSecondary = if (modeLabel != null && remaining != null)
+            getString(R.string.loop_status_duration_remaining, formatDurationMinutes(this, remaining))
+        else null
+        // The scene icon after the remaining time when the active scene set this mode, as in Loop Status
+        subtitleSecondaryIcon = if (subtitleSecondary != null && status.modeFromScene) R.drawable.ic_scene_purple else null
     }
 
     @StringRes

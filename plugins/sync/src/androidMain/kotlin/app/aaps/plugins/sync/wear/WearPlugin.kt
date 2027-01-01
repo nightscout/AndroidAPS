@@ -5,12 +5,15 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Watch
+import app.aaps.core.data.model.EPS
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.db.compensateForClockSkew
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -34,6 +37,7 @@ import app.aaps.core.interfaces.rx.weardata.CwfMetadataKey
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
@@ -95,6 +99,7 @@ class WearPlugin(
     private val eatReminder: EatReminder,
     private val smbSwitch: SmbSwitch,
     notificationManager: NotificationManager,
+    private val dateUtil: DateUtil,
 ) : PluginBaseWithPreferences(
     pluginDescription = PluginDescription()
         .mainType(PluginType.SYNC)
@@ -193,6 +198,19 @@ class WearPlugin(
         // Push active-scene flag to wear so the tile can swap between scene list and STOP button
         scenes.activeFlow
             .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.sendActiveSceneState(it) }
+        // The profile picker of the watch shows the profile in force. The pump takes a profile switch some seconds
+        // after the wearer confirmed it, and the picker that is open gets the new profile then. The requested switch
+        // too: an AAPSClient phone stores it a moment after the effective one, and it holds the end of the switch.
+        // No drop(1): observeChanges has no emission on collection start, so that dropped the first real change.
+        // compensateForClockSkew: on an AAPSClient phone a row of the master can have a time some seconds after
+        // the clock of this phone. The database does not give it as "active now" yet, so the change comes again
+        // when that time is over. The profile screen of the phone does the same on these two flows.
+        persistenceLayer.observeChanges<EPS>()
+            .compensateForClockSkew(config, dateUtil)
+            .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.onProfileSwitchChanged() }
+        persistenceLayer.observeChanges<PS>()
+            .compensateForClockSkew(config, dateUtil)
+            .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.onProfileSwitchChanged() }
         rxBus.toFlow(EventWearUpdateTiles::class)
             .collectResilient(newScope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) { dataHandlerMobile.sendUserActions() }
         rxBus.toFlow(EventWearUpdateGui::class)
@@ -245,14 +263,18 @@ class WearPlugin(
         // master's new devicestatus lands). Event is only sent on AAPSCLIENT; processedDeviceStatusData is
         // updated synchronously before it fires, so the resend reads the new predictions.
         forward(rxBus.toFlow(EventNsClientStatusUpdated::class), "EventNsClientStatusUpdated")
-        // Push status to watch quickly when a TT changes, without waiting for the loop's 10s debounce
-        forward(persistenceLayer.observeChanges<TT>().drop(1), "TempTargetChange") // drop: the initial emission on collection start
+        // Push status to watch quickly when a TT changes, without waiting for the loop's 10s debounce.
+        // No drop(1) on the two database flows: observeChanges has no emission on collection start, so drop(1)
+        // took the first real change after the app started. compensateForClockSkew: on an AAPSClient phone a
+        // row of the master can have a time some seconds after the clock of this phone, and the status that is
+        // built now does not have it yet. The change comes again when that time is over.
+        forward(persistenceLayer.observeChanges<TT>().compensateForClockSkew(config, dateUtil), "TempTargetChange")
         // The "time to eat" timer: the watch draws its end and rings at it, so a start, stop or +5 min goes out at once
         forward(eatReminder.state.drop(1), "EatReminderChange") // drop: the current state on collection start
         // Push status to watch quickly when the running mode changes on the phone, so the
         // running-mode complication and tile do not wait for the next loop run. A wear-side
         // change already refreshes through handleRunningModeConfirmed.
-        forward(persistenceLayer.observeChanges<RM>().drop(1), "RunningModeChange")
+        forward(persistenceLayer.observeChanges<RM>().compensateForClockSkew(config, dateUtil), "RunningModeChange")
         // The overview watchface draws the SMB mark from the switch in force. Nothing else sends when only the switch
         // changes, so the mark was wrong until the next BG
         forward(smbSwitch.observe().map { it.isOn }.distinctUntilChanged().drop(1), "SmbSwitchChange") // drop: the current state on collection start

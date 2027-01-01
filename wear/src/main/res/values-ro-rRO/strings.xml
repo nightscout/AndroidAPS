@@ -76,6 +76,9 @@
     <string name="menu_tempt_long">Țintă temporară</string>
     <string name="menu_wizard">Calculator</string>
     <string name="menu_wizard_short">Calculator</string>
+    <string name="menu_treatments" comment="Entry of the main menu that opens a list with the calculator, eCarbs and the treatment dialog.">Tratamente</string>
+    <string name="menu_scenes">Scenarii</string>
+    <string name="menu_manage" comment="Entry of the main menu that opens a list with temp target, profile switch, running mode and prime/fill. The phone has a Manage button with the same name.">Gestionați</string>
     <string name="menu_treatment">Tratament</string>
     <string name="menu_treatment_short">Tratare</string>
     <string name="menu_bolus">Bolus</string>
@@ -100,6 +103,13 @@
     <string name="action_scene_confirmation">Scenariu solicitat</string>
     <string name="scene_end">Sfârșit</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Omiteți</string>
+    <string name="scene_change" comment="Button of the scene tile and row of the scene list: opens the dialog that changes the running scene (profile percentage, temp target, SMB, end time).">Schimbați</string>
+    <string name="scene_ongoing" comment="Name of the scene that the user makes on the spot from a few values. It always has an end. The phone uses the same name.">În desfășurare</string>
+    <string name="scene_change_target" comment="Label under the target value in the scene dialog of the watch, between the - and + buttons, so it must stay short: two lines of about 9 characters each, \n is the line break. %1$s=glucose unit. Example: Target / [mmol/L]">Țintă\n[%1$s]</string>
+    <string name="scene_change_target_none" comment="Shown in large text as the target value of a scene that sets no temporary target, on the watch between the - and + buttons. It must stay short: one line of at most about 9 characters, and shorter is better. A longer text is drawn smaller and can be cut. Example: None">Niciuna</string>
+    <string name="scene_change_time_left" comment="Label under the clock time at which the scene ends, between the - and + buttons, so it must stay short: two lines of about 10 characters each, \n is the line break. %1$s=time left, e.g. 1 h 15 min. Example: 1 h 15 min / remaining">%1$s\nrămas</string>
+    <string name="scene_change_ends" comment="Label before the clock time at which the scene ends. Example: Ends: 14:30">Se termină</string>
+    <string name="scene_change_nothing" comment="Last page of the scene dialog, when the user changed no value: there is nothing to send to the phone.">Nicio modificare</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Țintă [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Scăzut [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Ridicat [%s]</string>

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
 import java.io.InputStream
@@ -62,6 +63,17 @@ class ComplicationDataRepository(
     )
 
     /**
+     * The status of the own dataset, kept in memory. Null until the store was read or a status came.
+     *
+     * For a screen that shows the status in its header. A read of the store ([complicationData]) gives its answer a
+     * moment after the screen is drawn, so the line with the status came in late: the wearer saw a header with no
+     * line for a blink. This value is there at once.
+     */
+    @Volatile
+    var ownStatus: EventData.Status? = null
+        private set
+
+    /**
      * Reactive Flow of complication data
      * Complications should collect this Flow to get automatic updates
      *
@@ -76,6 +88,8 @@ class ComplicationDataRepository(
             aapsLogger.error(LTag.WEAR, "Error reading complication data", exception)
             emit(ComplicationData()) // Emit default on error
         }
+        // The first read of the store after the app started fills the copy in memory
+        .onEach { if (ownStatus == null) ownStatus = it.statusData }
         .map { stored ->
             if (WatchDirectReadings.phoneValuesAreOld(stored.bgData.fromSensor, stored.phoneReadingTimestamp, System.currentTimeMillis()))
                 stored.copy(
@@ -141,6 +155,7 @@ class ComplicationDataRepository(
      * Supports multiple datasets for AAPSClient mode (0=primary, 1=client1, 2=client2)
      */
     suspend fun updateStatusData(status: EventData.Status) {
+        if (status.dataset == 0) ownStatus = status
         try {
             dataStore.updateData { current ->
                 when (status.dataset) {

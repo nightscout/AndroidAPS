@@ -68,7 +68,7 @@ class DataHandlerMobileGraphDataTest : TestBaseWithProfile() {
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
             automation = automation, scenes = mock(), sceneActions = mock(), sceneCardSource = mock(), activeSceneSync = mock(),
             sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
-            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock(), profileRepository = mock()
         )
         whenever(iobCobCalculator.ads).thenReturn(ads)
         whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)

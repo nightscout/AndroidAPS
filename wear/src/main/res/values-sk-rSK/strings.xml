@@ -76,6 +76,9 @@
     <string name="menu_tempt_long">Dočasný cieľ</string>
     <string name="menu_wizard">Kalkulačka</string>
     <string name="menu_wizard_short">Kalk</string>
+    <string name="menu_treatments" comment="Entry of the main menu that opens a list with the calculator, eCarbs and the treatment dialog.">Ošetrenia</string>
+    <string name="menu_scenes">Scény</string>
+    <string name="menu_manage" comment="Entry of the main menu that opens a list with temp target, profile switch, running mode and prime/fill. The phone has a Manage button with the same name.">Spravovať</string>
     <string name="menu_treatment">Ošetrenie</string>
     <string name="menu_treatment_short">Ošetr</string>
     <string name="menu_bolus">Bolus</string>
@@ -100,6 +103,13 @@
     <string name="action_scene_confirmation">Požadovaná scéna</string>
     <string name="scene_end">Koniec</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Preskočiť</string>
+    <string name="scene_change" comment="Button of the scene tile and row of the scene list: opens the dialog that changes the running scene (profile percentage, temp target, SMB, end time).">Upraviť</string>
+    <string name="scene_ongoing" comment="Name of the scene that the user makes on the spot from a few values. It always has an end. The phone uses the same name.">Prebiehajúca</string>
+    <string name="scene_change_target" comment="Label under the target value in the scene dialog of the watch, between the - and + buttons, so it must stay short: two lines of about 9 characters each, \n is the line break. %1$s=glucose unit. Example: Target / [mmol/L]">Cieľ\n[%1$s]</string>
+    <string name="scene_change_target_none" comment="Shown in large text as the target value of a scene that sets no temporary target, on the watch between the - and + buttons. It must stay short: one line of at most about 9 characters, and shorter is better. A longer text is drawn smaller and can be cut. Example: None">Žiadny</string>
+    <string name="scene_change_time_left" comment="Label under the clock time at which the scene ends, between the - and + buttons, so it must stay short: two lines of about 10 characters each, \n is the line break. %1$s=time left, e.g. 1 h 15 min. Example: 1 h 15 min / remaining">Zostáva\n%1$s</string>
+    <string name="scene_change_ends" comment="Label before the clock time at which the scene ends. Example: Ends: 14:30">Končí</string>
+    <string name="scene_change_nothing" comment="Last page of the scene dialog, when the user changed no value: there is nothing to send to the phone.">Žiadna zmena</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Cieľ [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Nízka [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Vysoká [%s]</string>
@@ -198,6 +208,10 @@
     <string name="temp_target_activity">Aktivita</string>
     <string name="temp_target_manual">Ručne</string>
     <string name="temp_target_cancel">Zrušiť</string>
+    <string name="temp_target_custom">Vlastný dočasný cieľ</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Predvoľby</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Cieľ: %1$s %2$s</string>
     <string name="tile_none">Žiadny</string>
     <string name="tile_no_config">Nie je dostupná žiadna konfigurácia</string>
     <string name="wear_control_not_enabled">Ovládanie hodinkami vypnuté</string>
