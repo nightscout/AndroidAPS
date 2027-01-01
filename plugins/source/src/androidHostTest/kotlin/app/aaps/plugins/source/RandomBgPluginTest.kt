@@ -74,11 +74,11 @@ class RandomBgPluginTest : TestBaseWithProfile() {
     private fun enabled(block: () -> Unit) {
         whenever(config.isEnabled(ExternalOptions.UNFINISHED_MODE)).thenReturn(true)
         whenever(preferences.get(IntKey.BgSourceRandomInterval)).thenReturn(5)
-        randomBgPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { randomBgPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         try {
             block()
         } finally {
-            randomBgPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, false)
+            runBlocking { randomBgPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, false) }
         }
     }
 

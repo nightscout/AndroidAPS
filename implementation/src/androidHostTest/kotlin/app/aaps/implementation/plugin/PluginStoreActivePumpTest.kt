@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 
@@ -54,7 +55,7 @@ class PluginStoreActivePumpTest : TestBase() {
     @Test
     fun `an enabled pump is returned before any election has happened`() {
         val only = pump("Only pump")
-        only.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { only.setPluginEnabledDirectly(PluginType.PUMP, true) }
         val sut = storeWith(only)
 
         // verifySelectionInCategories has NOT run, so activePumpStore is still null.
@@ -70,8 +71,8 @@ class PluginStoreActivePumpTest : TestBase() {
     fun `reading the active pump does not disable the other enabled pumps`() {
         val first = pump("First pump")
         val second = pump("Second pump")
-        first.setPluginEnabledBlocking(PluginType.PUMP, true)
-        second.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { first.setPluginEnabledDirectly(PluginType.PUMP, true) }
+        runBlocking { second.setPluginEnabledDirectly(PluginType.PUMP, true) }
         val sut = storeWith(first, second)
 
         assertThat(sut.activePumpInternal).isSameInstanceAs(first)

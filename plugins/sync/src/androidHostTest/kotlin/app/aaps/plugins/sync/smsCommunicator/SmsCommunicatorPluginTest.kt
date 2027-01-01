@@ -148,7 +148,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
             smbGlucoseStatusProvider, decimalFormatter, configBuilder, pumpStatusProvider, notificationManager,
             runningModeGuard, bolusProgressData, { masterActionExecutor }, repository
         )
-        smsCommunicatorPlugin.setPluginEnabledBlocking(PluginType.SYNC, true)
+        runBlocking { smsCommunicatorPlugin.setPluginEnabledDirectly(PluginType.SYNC, true) }
         // Pump commands go through the executor now; the plugin itself only reads the pump status.
         runBlocking { whenever(commandQueue.readStatus(anyString())).thenReturn(pumpEnactResultProvider().success(true)) }
 

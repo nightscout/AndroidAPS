@@ -98,7 +98,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
         // sure they are actually done before the next test seeds a fresh pump.
         val _ = runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
         // Unbind before the graph dies, or the service crashes the process.
-        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, false) } }
     }
 
     override fun requestStatusRead() {

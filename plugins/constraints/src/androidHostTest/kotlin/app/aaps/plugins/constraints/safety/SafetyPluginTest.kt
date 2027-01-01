@@ -28,6 +28,7 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.TestTubedPump
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -223,7 +224,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         whenever(preferences.get(DoubleKey.ApsMaxCurrentBasalMultiplier)).thenReturn(4.0)
         whenever(preferences.get(DoubleKey.ApsMaxDailyMultiplier)).thenReturn(3.0)
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         val i = ConstraintObject(Double.MAX_VALUE, aapsLogger)
         openAPSSMBPlugin.applyBasalConstraints(i, validProfile)
         assertThat(i.value()).isWithin(0.01).of(1.0)
@@ -385,8 +386,8 @@ Safety: Limiting max percent rate to 200% because of pump limit
 
     @Test
     fun iobShouldBeLimited() = runTest {
-        openAPSAMAPlugin.setPluginEnabledBlocking(PluginType.APS, true)
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSAMAPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         //whenever(openAPSSMBPlugin.isEnabled()).thenReturn(true)
         //whenever(openAPSAMAPlugin.isEnabled()).thenReturn(false)
         whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP_LGS)
