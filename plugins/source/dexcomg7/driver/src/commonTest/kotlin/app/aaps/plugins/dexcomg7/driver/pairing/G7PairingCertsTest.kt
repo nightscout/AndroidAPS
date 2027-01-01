@@ -82,6 +82,16 @@ class G7PairingCertsTest {
         assertEquals(certs, G7PairingCertsStore(prefs).load())
     }
 
+    @Test
+    fun `the store knows from which file the parts came`() {
+        val store = G7PairingCertsStore(MemoryPrefs())
+        store.save(certs, fileSha256 = "ab12")
+        assertEquals("ab12", store.fileSha256())
+
+        store.save(certs)
+        assertNull(store.fileSha256(), "these parts did not come from that file")
+    }
+
     private class MemoryPrefs : G7SensorPrefs {
 
         private val values = mutableMapOf<String, Any>()

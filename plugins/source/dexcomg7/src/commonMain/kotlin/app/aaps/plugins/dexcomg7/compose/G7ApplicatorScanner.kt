@@ -20,8 +20,7 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.driver.identity.G7Gs1ApplicatorParser
 
 /**
- * Reads the Data Matrix on a Dexcom ONE+ / G7 applicator with the camera, and the QR code with the
- * pairing certificates.
+ * Reads the Data Matrix on a Dexcom ONE+ / G7 applicator with the camera.
  *
  * The dialog and the check of the text are here; the camera itself is of the platform, see [g7ApplicatorScanner].
  * A caller that passes no scanner (the screen tests) gets no scan button: the code is typed, as before.

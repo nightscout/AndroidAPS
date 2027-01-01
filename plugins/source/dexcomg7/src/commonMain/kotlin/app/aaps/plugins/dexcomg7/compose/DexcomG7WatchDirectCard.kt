@@ -78,7 +78,7 @@ internal fun watchStateText(status: EventData.CgmWatchStatus?): TextRef = when (
     EventData.CgmWatchState.WAITING          -> DexcomG7Strings.dexcom_g7_watch_state_waiting
     EventData.CgmWatchState.CONNECTED        -> DexcomG7Strings.dexcom_g7_watch_state_connected
     EventData.CgmWatchState.REFUSED          ->
-        // The watch gets the certificates from this phone, so here is where the user has to bring them in.
+        // The watch gets the certificates from this phone, so this phone has to download them.
         if (status.detail?.startsWith(G7PairingCerts.MESSAGE_MISSING) == true) DexcomG7Strings.dexcom_g7_error_certs_missing
         else DexcomG7Strings.dexcom_g7_watch_state_refused
 }

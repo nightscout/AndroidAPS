@@ -1,5 +1,6 @@
 package app.aaps.implementation.download
 
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.download.VerifiedFileDownloader
 import app.aaps.core.interfaces.download.VerifiedFileResult
@@ -9,6 +10,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.withContext
 
 /**
  * The [VerifiedFileDownloader] of the app.
@@ -34,7 +36,8 @@ class VerifiedFileDownloaderImpl(
         aapsLogger = aapsLogger,
     )
 
-    override suspend fun download(source: VerifiedFileSource): VerifiedFileResult = fetcher.download(source)
+    /** Off the main thread: a screen may ask, and the client and the unpacking do some work of their own. */
+    override suspend fun download(source: VerifiedFileSource): VerifiedFileResult = withContext(aapsIoDispatcher) { fetcher.download(source) }
 
     private companion object {
 

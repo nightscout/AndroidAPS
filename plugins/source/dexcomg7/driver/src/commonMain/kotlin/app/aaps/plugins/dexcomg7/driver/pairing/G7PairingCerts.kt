@@ -9,8 +9,8 @@ import kotlin.io.encoding.Base64
  * bond with this phone also wants a certificate and a signature made with its key. Without these
  * parts it does not give the app a bond, so a new sensor cannot be started.
  *
- * **They are not in this repository and must never be.** The user brings them in once, from a QR code
- * (see [G7PairingCertsQr]), and they stay in a private file of the app
+ * **They are not in this repository and must never be.** The app downloads them once
+ * (see [G7PairingCertsFile]), and they stay in a private file of the app
  * (see [G7PairingCertsStore]). Do not write them to a log, to the settings export, or to a test.
  * A test makes parts of its own.
  *
@@ -77,7 +77,7 @@ class G7PairingCerts private constructor(
          *
          * Nothing in the app reads the parts: they go to the sensor as they are, and its only answer
          * to a damaged one is a pairing that fails. So the length that a part states about itself is
-         * checked here, when the user can still scan again.
+         * checked here, before the parts are stored.
          */
         private fun isPart(bytes: ByteArray): Boolean {
             if (bytes.size <= TOO_SHORT || bytes.size > TOO_LONG) return false

@@ -7,6 +7,7 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.plugins.dexcomg7.DexcomG7CertsLoader
 import app.aaps.plugins.dexcomg7.DexcomG7Host
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import app.aaps.plugins.dexcomg7.DexcomG7Staging
@@ -20,7 +21,6 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7AdvCandidate
 import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
-import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanSelection
@@ -48,6 +48,7 @@ class DexcomG7StartViewModel(
     private val plugin: DexcomG7Plugin,
     private val host: DexcomG7Host,
     private val configBuilder: ConfigBuilder,
+    private val certsLoader: DexcomG7CertsLoader,
 ) : ViewModel() {
 
     enum class Step { SENSOR, PREPARE, CODE, FIND, CHECK, CONNECT }
@@ -84,6 +85,8 @@ class DexcomG7StartViewModel(
         /** The plugin is switched off: nothing can be started. */
         val pluginStopped: Boolean = false,
         val missing: Set<Need> = emptySet(),
+        /** The certificates are not here and the download did not work. Until then, a missing certificate is on its way. */
+        val certsFailed: Boolean = false,
         /** Other apps on this phone that can take the sensor from us. Only a warning. */
         val competingApps: List<String> = emptyList(),
         /** What the code field shows. */
@@ -142,6 +145,7 @@ class DexcomG7StartViewModel(
     private var mayPickScanned = true
     private var scanner: G7BleScanner? = null
     private var connectionWatch: Job? = null
+    private var certsDownload: Job? = null
 
     /** Opens the wizard, at the choice of the sensor or, with a [slot], right after it. */
     fun open(slot: SensorSlot? = null) {
@@ -175,6 +179,8 @@ class DexcomG7StartViewModel(
         stopScan()
         connectionWatch?.cancel()
         connectionWatch = null
+        certsDownload?.cancel()
+        certsDownload = null
         history.clear()
         stored = null
         scannedIdentity = null
@@ -197,19 +203,27 @@ class DexcomG7StartViewModel(
         change { it.copy(slot = slot, code = "", identity = null, target = null, error = null, missing = missing()) }
     }
 
-    /** Asks again what is missing, after the user came back from a system question. */
-    fun recheck() = change { it.copy(missing = missing()) }
+    /** Asks again what is missing, when the step opens and after the user came back from another screen. */
+    fun recheck() {
+        change { it.copy(missing = missing()) }
+        if (_state.value?.missing?.contains(Need.CERTIFICATES) == true) downloadCertificates()
+    }
 
-    fun storeCertificates(certs: G7PairingCerts) {
-        host.pairingCertsStore().save(certs)
-        recheck()
+    /** Gets the certificates: by itself when they are missing, and for the Retry button. */
+    fun downloadCertificates() {
+        if (certsDownload?.isActive == true) return
+        change { it.copy(certsFailed = false) }
+        certsDownload = viewModelScope.launch {
+            val loaded = certsLoader.load()
+            change { it.copy(missing = missing(), certsFailed = !loaded) }
+        }
     }
 
     private fun missing(): Set<Need> = buildSet {
         if (!host.bluetoothAllowed()) add(Need.PERMISSION)
         if (!host.bluetoothOn()) add(Need.BLUETOOTH)
         // Without them the sensor takes the code and then stops in the middle of the pairing.
-        if (host.pairingCertsStore().load() == null) add(Need.CERTIFICATES)
+        if (!certsLoader.isLoaded()) add(Need.CERTIFICATES)
     }
 
     /** The Next button, on the steps that have one. */
