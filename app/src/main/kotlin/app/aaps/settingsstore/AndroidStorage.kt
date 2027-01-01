@@ -101,7 +101,8 @@ object AndroidStorage {
         val migration = SharedPreferencesMigration(setup.oldFile, setup.readOld, storeFile, cipher, File(setup.directory, MOVED_MARKER)) { notes += it }
         val job = SupervisorJob()
         return try {
-            val store = openEncryptedStore(storeFile.absolutePath, cipher, listOf(migration), CoroutineScope(Dispatchers.IO + job)) { onSaveFailure(it) }
+            // The first thing of the app start, before anything that could suspend.
+            val store = runBlocking { openEncryptedStore(storeFile.absolutePath, cipher, listOf(migration), CoroutineScope(Dispatchers.IO + job)) { onSaveFailure(it) } }
             Opened(store, null, notes, job)
         } catch (e: Exception) {
             // Shut the failed DataStore down completely: a second open of the same file - after "Start

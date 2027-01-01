@@ -8,6 +8,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.danar.comm.MessageBase
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class MsgCheckValueV2(
     injector: MetroMemberInjector
@@ -32,7 +33,7 @@ class MsgCheckValueV2(
             // and it turned off the DanaR plugin, not this one.
             configBuilder.performPluginSwitch(danaRKoreanPlugin, true, PluginType.PUMP)
             danaPump.reset() // mark not initialized
-            pumpSync.connectNewPump()
+            runBlocking { pumpSync.connectNewPump() }
             // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
             appScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.pump_driver_change)) } // force new connection
             return
@@ -43,7 +44,7 @@ class MsgCheckValueV2(
             aapsLogger.debug(LTag.PUMPCOMM, "Wrong model selected. Switching to non APS DanaR")
             configBuilder.performPluginSwitch(danaRPlugin, true, PluginType.PUMP)
             danaPump.reset() // mark not initialized
-            pumpSync.connectNewPump()
+            runBlocking { pumpSync.connectNewPump() }
             // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
             appScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.pump_driver_change)) } // force new connection
             return

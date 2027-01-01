@@ -534,7 +534,7 @@ class OmnipodErosPumpPlugin(
         return result
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean =
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean =
         if (!podStateManager.isPodActivationCompleted) {
             // When no Pod is active, return true here in order to prevent AAPS from setting a profile
             // When we activate a new Pod, we just use ProfileFunction to set the currently active profile
@@ -936,8 +936,8 @@ class OmnipodErosPumpPlugin(
         return pumpEnactResultProvider().success(false).enacted(false).comment(rh.gs(resourceId))
     }
 
-    override fun clearAllTables() {
-        runBlocking { erosHistoryDatabase.clearAllTables() }
+    override suspend fun clearAllTables() {
+        erosHistoryDatabase.clearAllTables()
     }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(

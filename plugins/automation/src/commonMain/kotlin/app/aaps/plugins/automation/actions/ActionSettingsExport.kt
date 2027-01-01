@@ -56,7 +56,7 @@ class ActionSettingsExport(
     override fun composeIcon() = Icons.Filled.FileDownload
     override fun elementType() = ElementType.SETTINGS
 
-    override fun isValid(): Boolean = true
+    override suspend fun isValid(): Boolean = true
 
     override suspend fun doAction(): PumpEnactResult {
 

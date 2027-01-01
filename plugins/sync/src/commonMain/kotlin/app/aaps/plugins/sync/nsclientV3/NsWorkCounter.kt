@@ -6,6 +6,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -81,9 +82,9 @@ class NsWorkCounter {
      * The count starts before the launch. It also ends when a cancel of the scope comes before the coroutine
      * starts. Such a coroutine never runs its block, so a `finally` in the block cannot end the count.
      */
-    fun launch(scope: CoroutineScope, block: suspend CoroutineScope.() -> Unit): Job {
+    fun launch(scope: CoroutineScope, start: CoroutineStart = CoroutineStart.DEFAULT, block: suspend CoroutineScope.() -> Unit): Job {
         val work = start()
-        return scope.launch(block = block).also { job -> job.invokeOnCompletion { work.end() } }
+        return scope.launch(start = start, block = block).also { job -> job.invokeOnCompletion { work.end() } }
     }
 
     /**

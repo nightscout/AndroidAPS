@@ -1,5 +1,6 @@
 package app.aaps.pump.equil
 
+import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
@@ -8,6 +9,8 @@ import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.data.RunMode
+import app.aaps.pump.equil.database.EquilHistoryPumpDao
+import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
@@ -46,6 +49,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 class EquilPumpPluginTest : TestBaseWithProfile() {
@@ -56,6 +60,8 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var protectionCheck: ProtectionCheck
     @Mock lateinit var bleReadyCheck: BleReadyCheck
     @Mock lateinit var equilAlerts: EquilAlerts
+    @Mock lateinit var equilHistoryRecordDao: EquilHistoryRecordDao
+    @Mock lateinit var equilHistoryPumpDao: EquilHistoryPumpDao
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
     private val reservoir = MutableStateFlow<Double?>(null)
@@ -72,8 +78,22 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus,
-                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, bleReadyCheck, equilAlerts
+                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, bleReadyCheck, equilAlerts,
+                equilHistoryRecordDao, equilHistoryPumpDao
             )
+    }
+
+    // --- Reset databases ---
+
+    /** Maintenance resets only the plugins that it finds as an [OwnDatabasePlugin]. Equil was none, and kept its history. */
+    @Test
+    fun `a database reset clears both tables of the history`() = runTest {
+        val databasePlugin: OwnDatabasePlugin = equilPumpPlugin
+
+        databasePlugin.clearAllTables()
+
+        verifyBlocking(equilHistoryRecordDao) { deleteAll() }
+        verifyBlocking(equilHistoryPumpDao) { deleteAll() }
     }
 
     // --- reservoir level (#5768) ---

@@ -18,4 +18,7 @@ abstract class EquilHistoryRecordDao {
 
     @Query("SELECT * from $TABLE_EQUIL_HISTORY_RECORD WHERE timestamp >= :startTime and timestamp<=:endTime ORDER BY timestamp DESC")
     abstract suspend fun allSince(startTime: Long, endTime: Long): List<EquilHistoryRecord>
+
+    @Query("DELETE FROM $TABLE_EQUIL_HISTORY_RECORD")
+    abstract suspend fun deleteAll()
 }

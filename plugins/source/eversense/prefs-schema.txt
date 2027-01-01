@@ -1,0 +1,4 @@
+eversense_cloud_queue_json|EversenseRuntimeKey|false
+eversense_cloud_upload_enabled|EversenseBooleanKey|true
+eversense_device_state_json|EversenseRuntimeKey|false
+eversense_force_cloud_upload|EversenseUploadNow|false

@@ -52,6 +52,7 @@ import app.aaps.implementation.maintenance.migration.ProfileDiaHarvest
 import app.aaps.implementation.notifications.SnackbarNotificationFallback
 import app.aaps.implementation.plugin.PluginStore
 import app.aaps.implementation.profile.ProfileSwitchScheduler
+import app.aaps.implementation.sharedPreferences.SimpleModeLimits
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryScheduler
 import app.aaps.plugins.aps.loop.runningMode.RunningModeReconciler
 import app.aaps.plugins.automation.AutomationRuntime
@@ -105,6 +106,7 @@ class AppStartSequence(
     private val profileRepository: ProfileRepository,
     private val profileFunction: ProfileFunction,
     private val insulinManager: InsulinManager,
+    private val simpleModeLimits: SimpleModeLimits,
     private val pluginStore: PluginStore,
     private val configBuilder: ConfigBuilder,
     private val runningModeReconciler: RunningModeReconciler,
@@ -178,6 +180,10 @@ class AppStartSequence(
             migrateRecords()
 
             vacuumDatabaseIfDue()
+
+            // Before the plugins: a pump driver and the loop read the limits of the simple mode, which come from the
+            // running profile and the last boluses.
+            simpleModeLimits.load()
 
             config.updateInitProgress(rh.gs(ImplementationStrings.initializing_plugins))
             startPlugins(plugins)
@@ -305,7 +311,7 @@ class AppStartSequence(
             }
             // Write the flag to disk BEFORE the VACUUM: a plain put() may not reach the disk before an early
             // native abort.
-            keyValueStore.edit(commit = true) { putBoolean(BooleanNonKey.VacuumInProgress.key, true) }
+            keyValueStore.editAndSave { putBoolean(BooleanNonKey.VacuumInProgress.key, true) }
             val result = persistenceLayer.vacuumDatabase()
             // The time moves on for every result here, and only here. A thrown failure (the database is busy
             // because a stored job runs, for example) is tried again at a later start instead of waiting a month.

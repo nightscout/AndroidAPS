@@ -34,7 +34,7 @@ class ActionSendSMS(
         return pumpEnactResultProvider().success(result).comment(if (result) CoreUiStrings.ok else CoreUiStrings.error)
     }
 
-    override fun isValid(): Boolean = text.value.isNotEmpty()
+    override suspend fun isValid(): Boolean = text.value.isNotEmpty()
 
     override fun toJSON(): String {
         val data = buildJsonObject { put("text", text.value) }

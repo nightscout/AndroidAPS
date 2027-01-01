@@ -19,6 +19,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -61,7 +62,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     @Test
     fun basalRateShouldBeLimited() {
-        diaconnG8Plugin.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { diaconnG8Plugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
         diaconnG8Pump.maxBasal = 0.8
         // cU-domain limit (PumpPluginConstraints); reasons are logged, not surfaced.
         val result = diaconnG8Plugin.applyBasalConstraints(PumpRate(Double.MAX_VALUE))
@@ -70,7 +71,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     @Test
     fun bolusAmountShouldBeLimited() {
-        diaconnG8Plugin.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { diaconnG8Plugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
         diaconnG8Pump.maxBolus = 5.0
         // cU-domain limit (PumpPluginConstraints); reasons are logged, not surfaced.
         val result = diaconnG8Plugin.applyBolusConstraints(PumpInsulin(Double.MAX_VALUE))
@@ -79,7 +80,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     @Test
     fun extendedBolusAmountShouldBeLimited() {
-        diaconnG8Plugin.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { diaconnG8Plugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
         diaconnG8Pump.maxBolus = 5.0
         val result = diaconnG8Plugin.applyExtendedBolusConstraints(PumpInsulin(Double.MAX_VALUE))
         Assertions.assertEquals(5.0, result.cU, 0.01)
@@ -200,7 +201,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     /** The history goes through the DAO: Room on iOS has no clearAllTables of the database. */
     @Test
-    fun clearAllTablesEmptiesTheHistory() {
+    fun clearAllTablesEmptiesTheHistory() = runTest {
         diaconnG8Plugin.clearAllTables()
         verifyBlocking(diaconnHistoryRecordDao) { deleteAll() }
     }

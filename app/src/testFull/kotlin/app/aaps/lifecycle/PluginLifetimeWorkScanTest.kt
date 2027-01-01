@@ -2,6 +2,7 @@ package app.aaps.lifecycle
 
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.di.metro.AppRootGraph
+import app.aaps.repoRoot
 import app.aaps.shared.tests.aapsClassesOnClasspath
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -98,15 +99,9 @@ class PluginLifetimeWorkScanTest {
     /** Its own declaration is not a use. */
     private val declaration = Regex("""\b(?:appScope|pluginScope)\s*:\s*CoroutineScope""")
 
-    private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir")!!)
-        while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
-        return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
-    }
-
     /** Production Kotlin sources, keyed by `<package path>/<SimpleName>.kt`, so a class maps to its file. */
     private fun sourceIndex(root: File): Map<String, File> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/appTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest")
         return root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .map { it to it.invariantSeparatorsPath }
@@ -244,6 +239,11 @@ class PluginLifetimeWorkScanTest {
     private data class Site(val launches: Int, val decision: String)
 
     private val pluginScopeLaunches: Map<String, Site> = mapOf(
+        "LinearCalibrationPlugin.kt#detectAndNotifyGap" to Site(
+            1,
+            "insertSensorChange from the button of the gap notice. No pump and no queue: it stores the sensor change that " +
+                "the user asked for. The scope outlives onStop, so a plugin switch does not lose it. SAFE."
+        ),
         "PumpPluginBase.kt#onStart" to Site(
             1,
             "readStatus after a 6 s delay, guarded by isConfigured(). SAFE, and already cancelled: the job is " +

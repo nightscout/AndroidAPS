@@ -561,7 +561,7 @@ class InsightPlugin(
         return result
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!isInitialized() || profileBlocks == null) return true
         profileBlocks?.let {
             if (profile.getBasalValues().size != it.size) return false
@@ -1675,8 +1675,8 @@ class InsightPlugin(
         return true
     }
 
-    override fun clearAllTables() {
-        runBlocking { insightDatabase.clearAllTables() }
+    override suspend fun clearAllTables() {
+        insightDatabase.clearAllTables()
     }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(

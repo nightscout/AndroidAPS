@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.eopatch.core.scan.BleConnectionState
 import app.aaps.pump.eopatch.vo.PatchLifecycleEvent
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -203,7 +204,7 @@ class EopatchPumpPluginTest : EopatchTestBase() {
     }
 
     @Test
-    fun `isThisProfileSet should use normalBasalManager`() {
+    fun `isThisProfileSet should use normalBasalManager`() = runTest {
         normalBasalManager.setNormalBasal(profile)
 
         val result = plugin.isThisProfileSet(profile)
@@ -225,7 +226,7 @@ class EopatchPumpPluginTest : EopatchTestBase() {
 
     /** After the update that changed the rounding, the patch still runs the old program until it gets the basal again. */
     @Test
-    fun `an active patch that runs the old rounding does not have the profile set`() {
+    fun `an active patch that runs the old rounding does not have the profile set`() = runTest {
         patchConfig.lifecycleEvent = PatchLifecycleEvent.createActivated()
         normalBasalManager.normalBasal = normalBasalManager.convertProfileToNormalBasal(profile)
 
@@ -237,7 +238,7 @@ class EopatchPumpPluginTest : EopatchTestBase() {
     }
 
     @Test
-    fun `without an active patch only the profile values count`() {
+    fun `without an active patch only the profile values count`() = runTest {
         patchConfig.lifecycleEvent = PatchLifecycleEvent.createShutdown()
         normalBasalManager.setNormalBasal(profile)
 

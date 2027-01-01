@@ -172,7 +172,7 @@ class OmnipodDashPumpPluginStateTest {
      * the queue push a basal to a pod that cannot take one, so it deliberately claims the profile is set.
      */
     @Test
-    fun `an unactivated pod reports the profile as already set`() {
+    fun `an unactivated pod reports the profile as already set`() = runTest {
         whenever(podStateManager.isActivationCompleted).thenReturn(false)
 
         assertThat(sut.isThisProfileSet(mock<PumpProfile>())).isTrue()
@@ -180,7 +180,7 @@ class OmnipodDashPumpPluginStateTest {
 
     /** A suspended pod means a basal change stopped half way, so the profile is NOT in force. */
     @Test
-    fun `a suspended pod reports the profile as not set`() {
+    fun `a suspended pod reports the profile as not set`() = runTest {
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.isSuspended).thenReturn(true)
 
@@ -193,7 +193,7 @@ class OmnipodDashPumpPluginStateTest {
      * refuses, and "Profile not set in the pump" rang on top of the fault. isPodKaput is ALARM or DEACTIVATED.
      */
     @Test
-    fun `a pod that has a fault or is deactivated reports the profile as set so no write is tried`() {
+    fun `a pod that has a fault or is deactivated reports the profile as set so no write is tried`() = runTest {
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.isSuspended).thenReturn(true)
         whenever(podStateManager.isPodKaput).thenReturn(true)
@@ -206,7 +206,7 @@ class OmnipodDashPumpPluginStateTest {
      * empty program would be a pod delivering no basal at all, so failing loudly is the safe answer.
      */
     @Test
-    fun `a profile with no basal values is refused rather than mapped to an empty program`() {
+    fun `a profile with no basal values is refused rather than mapped to an empty program`() = runTest {
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.isSuspended).thenReturn(false)
         val emptyProfile = mock<PumpProfile>()

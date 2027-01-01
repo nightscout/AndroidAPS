@@ -39,7 +39,8 @@ abstract class Action(
     abstract fun friendlyName(): TextRef
     abstract fun shortDescription(): String
     abstract suspend fun doAction(): PumpEnactResult
-    abstract fun isValid(): Boolean
+    /** Whether the action can run now. It can read the database. */
+    abstract suspend fun isValid(): Boolean
 
     /**
      * Compose-native icon. Override in leaf actions to return a Material-Icons

@@ -20,6 +20,7 @@ import org.mockito.kotlin.whenever
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import org.mockito.kotlin.verifyBlocking
 
 internal class CarelevoPatchForceDiscardUseCaseTest {
 
@@ -75,7 +76,7 @@ internal class CarelevoPatchForceDiscardUseCaseTest {
         val result = runBlocking { sut.execute() }
 
         assertThat(result).isInstanceOf(ResponseResult.Success::class.java)
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
     }
 
     @Test
@@ -141,7 +142,7 @@ internal class CarelevoPatchForceDiscardUseCaseTest {
         assertThat((result as ResponseResult.Error).e.message).isEqualTo("update user setting info is failed")
         verify(patchInfoRepository, never()).deletePatchInfo()
         verify(infusionInfoRepository, never()).deleteInfusionInfo()
-        verify(pumpSync, never()).connectNewPump(any())
+        verifyBlocking(pumpSync, never()) { connectNewPump(any()) }
     }
 
     @Test
@@ -154,7 +155,7 @@ internal class CarelevoPatchForceDiscardUseCaseTest {
         val result = runBlocking { sut.execute() }
 
         assertThat((result as ResponseResult.Error).e.message).isEqualTo("delete infusion info is failed")
-        verify(pumpSync, never()).connectNewPump(any())
+        verifyBlocking(pumpSync, never()) { connectNewPump(any()) }
     }
 
     private fun sampleUserSetting(): CarelevoUserSettingInfoDomainModel {

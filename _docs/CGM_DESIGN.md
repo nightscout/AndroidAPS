@@ -43,6 +43,16 @@ A CGM driver also has, as a pump driver does:
 | Its registration | A binding container per platform that has the ports (Eversense: `EversenseAndroidRegistration`, `EversenseIosRegistration`). The desktop has none. |
 | Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file that the driver defines in its own module, with an `ExternalOptionCatalogue` (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). What does not go over Bluetooth has it behind a port of the driver (Libre 2: the NFC scan, `emulate_libre2`). Section 7. |
 
+### Structure of a driver module
+
+A CGM driver has the structure of a pump driver, in `plugins/source/<name>`: `PUMP_DESIGN.md`, section 1, "Structure of
+a driver module". The list of files that a new driver changes outside its module is there too. What differs:
+
+- It has no `PumpModel`. Its emulator gives a `CgmEmulatorControl`, and its tests in `src/appTest/kotlin` are
+  `<Cgm>ScenarioTest` (with its `CgmUnderTest`) and `<Cgm>UiTest`, as in `plugins/source/dexcomg7`.
+- Every app variant links it, the clients too. A driver that only a master has (Libre 2) is linked in
+  `app/build.gradle.kts` and left out in `appshell/build.gradle.kts`.
+
 ### What a source uses
 
 - `PersistenceLayer.insertCgmSourceData(caller, glucoseValues, calibrations, sensorInsertionTime)`, once per batch.

@@ -1,0 +1,4 @@
+AAPS.Omnipod5.emulated_pod|O5StringNonPreferenceKey|false
+AAPS.Omnipod5.pod_state|O5StringNonPreferenceKey|true
+AAPS.Omnipod5.registration_data_encrypted|O5StringNonPreferenceKey|false
+omnipod_5_certificate_store|O5IntentKey|false

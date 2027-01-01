@@ -564,8 +564,10 @@ class MedtronicPumpPlugin(
             }
         }
 
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean = isProfileInPump(profile)
+
     @Synchronized
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    private fun isProfileInPump(profile: PumpProfile): Boolean {
         aapsLogger.debug(LTag.PUMP, "isThisProfileSet: basalInitialized=" + medtronicPumpStatus.basalProfileStatus)
         if (!isDriverInitialized) return true
         if (medtronicPumpStatus.basalProfileStatus === BasalProfileStatus.NotInitialized) {

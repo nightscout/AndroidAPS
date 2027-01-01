@@ -132,7 +132,7 @@ class PairingOfferFetcher(
             true
         }
 
-    private fun tryUnwrap(offer: PairingOffer, pin: String, now: Long): PairingPayload? {
+    private suspend fun tryUnwrap(offer: PairingOffer, pin: String, now: Long): PairingPayload? {
         val salt = decodeB64(offer.kdfSaltB64) ?: return null
         val iv = decodeB64(offer.ivB64) ?: return null
         val wrapped = decodeB64(offer.wrappedB64) ?: return null

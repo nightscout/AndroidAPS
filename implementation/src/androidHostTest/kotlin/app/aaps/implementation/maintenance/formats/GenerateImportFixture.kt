@@ -62,7 +62,8 @@ class GenerateImportFixture {
         override fun putLong(key: String, value: Long) { values[key] = value.toString() }
         override fun incInt(key: String) = putInt(key, getInt(key, 0) + 1)
         override fun incLong(key: String) = putLong(key, getLong(key, 0L) + 1L)
-        override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
+        override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) = edit(block)
+        override fun edit(block: KeyValueStore.Editor.() -> Unit) {
             object : KeyValueStore.Editor {
                 override fun clear() = values.clear()
                 override fun remove(key: String) { values.remove(key) }

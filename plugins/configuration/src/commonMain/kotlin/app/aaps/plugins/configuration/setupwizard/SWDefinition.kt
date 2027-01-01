@@ -54,7 +54,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 @SingleIn(AppScope::class)
 @Inject
@@ -347,8 +346,8 @@ class SWDefinition(
                 swButtonProvider()
                     .text(ConfigurationStrings.doprofileswitch)
                     .action { onProfileSwitch?.invoke() })
-            .validator { runBlocking { profileFunction.getRequestedProfile() } != null }
-            .visibility { runBlocking { profileFunction.getRequestedProfile() } == null }
+            .validator { profileFunction.getRequestedProfile() != null }
+            .visibility { profileFunction.getRequestedProfile() == null }
 
     private val screenPump
         get() = swScreenProvider().with(CoreUiStrings.configbuilder_pump)

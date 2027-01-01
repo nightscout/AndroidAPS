@@ -88,7 +88,7 @@ internal class ClientPairingRepositoryTest {
     private val oldSecretHex = "ab".repeat(32)
 
     /** The master's half of the exchange, with the real crypto: its answer to the client's [clientPublicKey]. */
-    private fun masterAnswer(clientPublicKey: String, token: String? = null, signWith: ByteArray = ClientControlCrypto.hexToBytes(oldSecretHex)): Pair<KeyExchangeEnvelope, ByteArray> {
+    private suspend fun masterAnswer(clientPublicKey: String, token: String? = null, signWith: ByteArray = ClientControlCrypto.hexToBytes(oldSecretHex)): Pair<KeyExchangeEnvelope, ByteArray> {
         val master = ClientControlKeyExchangeCrypto.newKeyPair()
         val keys = ClientControlKeyExchangeCrypto.deriveKeys(master.privateKey, clientPublicKey, ClientControlCrypto.hexToBytes(oldSecretHex), "client-uuid", clientPublicKey, master.publicKey)
         val sealed = token?.let { ClientControlKeyExchangeCrypto.encryptToken(keys.tokenKey, it) }

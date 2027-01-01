@@ -152,7 +152,7 @@ class PatchManager(
         return aapsPatchManager.patchActivation(timeout)
             .doOnSuccess(Consumer { success: Boolean ->
                 if (success) {
-                    pumpSync.connectNewPump(true)
+                    runBlocking { pumpSync.connectNewPump(true) }
                     Thread.sleep(1000)
                     runBlocking {
                         pumpSync.insertTherapyEventIfNewWithTimestamp(

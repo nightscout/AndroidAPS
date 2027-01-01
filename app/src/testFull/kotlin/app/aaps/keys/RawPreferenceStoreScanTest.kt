@@ -1,8 +1,8 @@
 package app.aaps.keys
 
+import app.aaps.repoRoot
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
-import java.io.File
 
 /**
  * Production code reads preferences through `Preferences`, not through the raw store.
@@ -64,7 +64,7 @@ class RawPreferenceStoreScanTest {
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/LocalImportExportPrefs.kt" to "the multiplatform half of the same import/export",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/formats/PrefsTransfer.kt" to "reads and writes the whole store for a transfer",
         // Deliberately below `Preferences`, and the reason is the opposite of carelessness. It writes
-        // an import as ONE `edit(commit = true)` and then calls `Preferences.reloadFromStore()` once.
+        // an import as ONE `editAndSave` and then calls `Preferences.reloadFromStore()` once.
         // Going through `preferences.put` per key would be ~500 separate commits, would let a live
         // collector see a half-imported store, and would stamp and publish every Bidirectional key on
         // the way past. It resolves each name to its key first, so the values are typed - it is not
@@ -89,7 +89,7 @@ class RawPreferenceStoreScanTest {
         // too, but through a graph accessor, so it never named the type and this scan never saw it.
         "appshell/src/commonMain/kotlin/app/aaps/appshell/start/AppStartSequence.kt" to
             "hands the device's store to the migrations above, removes the old DIA names once they are migrated, " +
-            "and writes the vacuum flag with edit(commit = true) before a VACUUM that can end the process",
+            "and writes the vacuum flag with editAndSave before a VACUUM that can end the process",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/CloudStorageManager.kt" to "moves export files to and from cloud storage",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleDriveProvider.kt" to "cloud export, shared part",
         "implementation/src/androidMain/kotlin/app/aaps/implementation/maintenance/cloud/AndroidGoogleDriveProvider.kt" to "cloud export, Android part",
@@ -159,7 +159,7 @@ class RawPreferenceStoreScanTest {
 
     /** Production Kotlin, excluding tests, build output, and `wear` - which has its own store. */
     private fun scan(): List<String> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/appTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/")
         val root = repoRoot()
         val files = root.walkTopDown()
             // Apply the same exclusions before entering directories, so build output is not walked.
@@ -203,11 +203,5 @@ class RawPreferenceStoreScanTest {
             out.append(sb).append('\n')
         }
         return out.toString()
-    }
-
-    private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir")!!)
-        while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
-        return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
     }
 }

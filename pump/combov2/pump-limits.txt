@@ -1,0 +1,27 @@
+PumpLimitsRecordTest in :app compares every pump of this module with this record. The values are in pump units.
+Change a line only by hand, and only when the value of the pump has to change.
+
+ComboV2Plugin starts with ACCU_CHEK_COMBO.
+
+[ACCU_CHEK_COMBO]
+stored: database ACCU_CHEK_COMBO, JSON "ACCU_CHEK_COMBO"
+name: "Accu-Chek Combo", a client reads it as ACCU_CHEK_COMBO
+user log: Combo
+pump type: ACCU_CHEK_COMBO
+yes: bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: percent, duration step 15, longest 720
+temp basal in percent: step 10, highest 500
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 500.0, duration step 15, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: 0.010 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: false
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 3919109497

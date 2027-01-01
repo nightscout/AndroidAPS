@@ -81,8 +81,8 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
 
     override suspend fun setNewBasalProfile(profile: EffectiveProfile): PumpEnactResult = PumpEnactResultObject(rh)
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult = PumpEnactResultObject(rh)
-    override fun isThisProfileSet(profile: EffectiveProfile): Boolean = isProfileSet
-    override fun isThisProfileSet(profile: PumpProfile): Boolean = isProfileSet
+    override suspend fun isThisProfileSet(profile: EffectiveProfile): Boolean = isProfileSet
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean = isProfileSet
 
     /** What the pump reports it really gives after a profile set. null: the profile exactly. */
     var delivered: List<ProfileValue>? = null

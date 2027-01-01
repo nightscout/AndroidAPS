@@ -24,5 +24,5 @@ class ActionDummy(
         throw NotImplementedError("An operation is not implemented")
     }
 
-    override fun isValid(): Boolean = false
+    override suspend fun isValid(): Boolean = false
 }

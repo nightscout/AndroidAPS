@@ -33,6 +33,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -538,7 +539,7 @@ class PumpWithConcentrationImplTest : TestBase() {
     // --- isThisProfileSet tests ---
 
     @Test
-    fun `isThisProfileSet converts EffectiveProfile to PumpProfile`() {
+    fun `isThisProfileSet converts EffectiveProfile to PumpProfile`() = runTest {
         whenever(effectiveProfile.toPump()).thenReturn(pumpProfile)
         whenever(pump.isThisProfileSet(pumpProfile)).thenReturn(true)
 

@@ -46,6 +46,51 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 Not the driver's job: `PumpStatusProvider` (the status text for SMS and the watch), `PumpWithConcentration` (the
 wrapper around the active pump), the unreachable alarm, the loop.
 
+### Structure of a driver module
+
+All files of a driver are in its own module, `pump/<name>`. A CGM driver has the same structure in
+`plugins/source/<name>`. Equil is a good example to copy.
+
+```
+pump/<name>/
+  prefs-schema.txt      the record of its settings, written by PreferenceKeySnapshotTest
+  pump-limits.txt       the record of its limits and stored names, for the drivers that had one in 2026 (PumpLimitsRecordTest)
+  src/commonMain/       the plugin, the PumpModel, the switch of the emulator
+      alerts/           the alert kinds and their texts
+      ble/              the link to the pump
+      compose/          screens, view models, the wizard, the icon
+      database/         its own history, if it has one
+      di/               <Pump>Registration, which is not active by itself (section 3)
+      keys/             its settings
+  src/commonMain/composeResources/   its pictures
+  src/androidMain/      Android implementations of its ports, <Pump>AndroidRegistration, <Pump>Accessors
+      res/values/       its texts, the English file only
+  src/iosMain/          iOS implementations of its ports, <Pump>IosRegistration
+  src/commonTest/       tests that run on every platform
+  src/androidHostTest/  tests that need Mockito, Truth or Android
+  src/appTest/kotlin/   the emulator tests: <Pump>PumpUnderTest, <Pump>ScenarioTest, <Pump>UiTest
+  protocol/             a module of its own, optional: packets and encryption
+  emulator/             a module of its own: the emulated pump
+```
+
+- The driver depends on `emulator`, and both can depend on `protocol`. `emulator` never depends on the driver.
+- `src/appTest` is no source set of the module. The tests in it start the whole app, so `:app` finds the folder and
+  compiles it into its test APK. A folder named `androidTest` would run in CI as a test of the module.
+
+A new driver changes only these files outside its module:
+
+| File | When |
+|---|---|
+| `settings.gradle` | Always. `:app` then links the driver and finds its emulator tests by itself. |
+| `StringOwnerModules` in `buildSrc`, `crowdin.yml`, `IosStringOwnersTest` | It has texts. |
+| `migratedModules` in `ios/shell/build.gradle.kts`, `ShellInfo.LINKED_MODULES`, `.github/workflows/ios-ci.yml` | It builds for iOS. |
+| `part_seconds` in `.circleci/scenario-worker.sh` | After the first CI run of its scenarios. |
+| `gradle/libs.versions.toml` | It needs a library that AAPS does not have yet. |
+| `PluginLifetimeWorkScanTest`, `RawPreferenceStoreScanTest` in `:app` | Its plugin class starts work that goes on after a stop, or it reads settings without `Preferences`. Each entry gives the reason. Better: avoid both. |
+
+Every other change outside the module is a change of AAPS, not a part of the driver. It gets a reason in the PR, or
+better a PR of its own.
+
 ### Rules
 
 - **A pump is defined in the module of its driver**, for example `EquilPumpModel`. Shared code names no pump. The

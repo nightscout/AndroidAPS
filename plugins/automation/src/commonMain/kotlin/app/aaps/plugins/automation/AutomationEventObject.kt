@@ -123,7 +123,7 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
      * a rule that works perfectly on the master. `AutomationRuntime` owns that decision now, and it
      * runs only on the master.
      */
-    fun areActionsValid(): Boolean = actions.all { it.isValid() }
+    suspend fun areActionsValid(): Boolean = actions.all { it.isValid() }
 
     fun hasStopProcessing(): Boolean {
         for (action in actions) if (action is ActionStopProcessing) return true

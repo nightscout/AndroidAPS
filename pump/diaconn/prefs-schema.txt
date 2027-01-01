@@ -1,0 +1,14 @@
+Diaconn G8|DiaconnStringNonKey|true
+aps_incarnation_no|DiaconnIntNonKey|true
+diaconn_alerts_raised_at|DiaconnStringNonKey|false
+diaconn_bt_selector|DiaconnIntentKey|false
+diaconn_g8_appuid|DiaconnStringNonKey|true
+diaconn_g8_cloudsend|DiaconnBooleanKey|true
+diaconn_g8_logbatterychanges|DiaconnBooleanKey|true
+diaconn_g8_loginsulinchange|DiaconnBooleanKey|true
+diaconn_g8_logneedlechange|DiaconnBooleanKey|true
+diaconn_g8_logtubechange|DiaconnBooleanKey|true
+diagonn_g8_address|DiaconnStringNonKey|true
+g8_bolusspeed|DiaconnIntKey|true
+pump_serial_no|DiaconnIntNonKey|true
+pump_version|DiaconnStringNonKey|true

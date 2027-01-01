@@ -582,7 +582,7 @@ class CarelevoPatchNeedleInsertionViewModelTest {
             advanceUntilIdle()
 
             verifyBlocking(commandQueue) { customCommand(any<CmdSetBasal>()) }
-            verify(pumpSync).connectNewPump(true)
+            verifyBlocking(pumpSync) { connectNewPump(true) }
             verifyBlocking(pumpSync) {
                 insertTherapyEventIfNewWithTimestamp(
                     any(), eq(TE.Type.CANNULA_CHANGE), anyOrNull(), anyOrNull(),
@@ -734,7 +734,7 @@ class CarelevoPatchNeedleInsertionViewModelTest {
 
             assertThat(events).containsExactly(CarelevoConnectNeedleEvent.SetBasalFailed)
             assertThat(sut.uiState.value).isEqualTo(UiState.Idle)
-            verify(pumpSync, never()).connectNewPump(any())
+            verifyBlocking(pumpSync, never()) { connectNewPump(any()) }
             verifyBlocking(pumpSync, never()) {
                 insertTherapyEventIfNewWithTimestamp(any(), any(), anyOrNull(), anyOrNull(), any(), any())
             }

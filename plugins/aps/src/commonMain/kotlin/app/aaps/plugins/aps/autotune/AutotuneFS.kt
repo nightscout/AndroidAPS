@@ -82,7 +82,7 @@ class AutotuneFS(
         }
     }
 
-    fun exportTreatments(autotuneIob: AutotuneIob) {
+    suspend fun exportTreatments(autotuneIob: AutotuneIob) {
         try {
             createAutotunefile(TREATMENTSPREF + formatDate(autotuneIob.startBG) + ".json", autotuneIob.nsHistoryToJSON())
             createAutotunefile(AAPSBOLUSESPREF + formatDate(autotuneIob.startBG) + ".json", autotuneIob.bolusesToJSON())

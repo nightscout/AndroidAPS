@@ -74,7 +74,9 @@ way, and no driver is added to them.
   adds nothing to a shared list such as `Sources`, `ExternalOptions` or the keys in `:core:keys`, and no
   icon to `:core:ui`. As `EquilPumpModel`, `EquilOptions` and `EquilRegistration`. `PumpLimitsRecordTest` in `:app`
   checks that the list of all pumps has the pump of each driver, and that no two pumps share an id.
-  `ExternalOptionFilesTest` checks that no two switches share a file.
+  `ExternalOptionFilesTest` checks that no two switches share a file. The files of the driver are where
+  `PUMP_DESIGN.md`, section 1, "Structure of a driver module", puts them, and the PR changes only the files outside the
+  module that are listed there. Every other change outside the module has its reason in the PR.
 
 ## A. Pump alerts (checked in review)
 
@@ -130,6 +132,9 @@ is in the `kmp-module-flip` skill and in `PUMP_DESIGN.md`, section 3.
   request the pump holds, a report that comes before the pump is ready.
 
 ## S. Scenario suite (the driver against its emulator, through the real queue)
+
+The emulator tests of a driver (scenarios and screens) are in its own module, in `src/appTest/kotlin`. `:app` finds and
+compiles them, so a new driver adds no test file there.
 
 A class `<Pump>ScenarioTest : AbstractPumpScenarioTest()` runs all of these. A scenario the pump cannot do is
 `@Ignore`d in that class with the reason (for example: the report of a real empty reservoir was never seen).

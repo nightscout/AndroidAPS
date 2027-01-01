@@ -22,6 +22,9 @@ import app.aaps.shared.tests.TestBase
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -29,6 +32,7 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -471,6 +475,24 @@ class PumpSyncNewPumpTest : TestBase() {
 
         sut.connectNewPump(endRunning = true)
 
+        verify(alerts).resolve(CoreAlert.PROFILE_UPDATE_FAILED.source, CoreAlert.PROFILE_UPDATE_FAILED.key)
+    }
+
+    /** The user can close the screen right after the change. Half a change would leave the temp basal of the old pump running. */
+    @Test
+    fun `a pump change that has started goes on to its end when its caller is cancelled`() = runBlocking<Unit> {
+        val reading = CompletableDeferred<TB?>()
+        whenever(persistenceLayer.getTemporaryBasalActiveAt(any())).doSuspendableAnswer { reading.await() }
+        whenever(persistenceLayer.getExtendedBolusActiveAt(any())).thenReturn(null)
+        whenever(persistenceLayer.getNewestBolus()).thenReturn(null)
+        whenever(persistenceLayer.confirmTemporaryIds()).thenReturn(0)
+
+        val screen = launch(start = CoroutineStart.UNDISPATCHED) { sut.connectNewPump(endRunning = true) }
+        screen.cancel()
+        reading.complete(null)
+        screen.join()
+
+        verify(persistenceLayer).confirmTemporaryIds()
         verify(alerts).resolve(CoreAlert.PROFILE_UPDATE_FAILED.source, CoreAlert.PROFILE_UPDATE_FAILED.key)
     }
 

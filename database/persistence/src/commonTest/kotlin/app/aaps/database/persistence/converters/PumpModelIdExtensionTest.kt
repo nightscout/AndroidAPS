@@ -5,7 +5,7 @@ import app.aaps.core.data.pump.defs.PumpModelId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The names in the database. `pump-limits.txt` in the app module records the name of every pump. */
+/** The names in the database. `pump-limits.txt` in the module of each driver records the name of its pumps. */
 internal class PumpModelIdExtensionTest {
 
     @Test

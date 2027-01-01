@@ -67,7 +67,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -180,8 +179,7 @@ class DanaRSPlugin(
         if (wasPaired && mDeviceName != previousName) danaAlerts.pumpRemoved()
         if (isConfigured())
             pluginScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.device_changed)) }
-        // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9). Off the main
-        // thread, as connectNewPump waits for the database.
+        // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9).
         else if (wasPaired)
             pluginScope.launch { pumpSync.connectNewPump() }
     }
@@ -275,7 +273,7 @@ class DanaRSPlugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!isInitialized()) return true
         if (danaPump.pumpProfiles == null) return true
         val basalValues = if (danaPump.basal48Enable) 48 else 24
@@ -614,8 +612,9 @@ class DanaRSPlugin(
         preferences.remove(DanaStringComposedKey.Ble5PairingKey, mDeviceName)
     }
 
-    // Called from a coroutine on the IO dispatcher (MaintenanceViewModel.resetDatabases); OwnDatabasePlugin is blocking
-    override fun clearAllTables() = runBlocking { danaHistoryRecordDao.deleteAll() }
+    override suspend fun clearAllTables() {
+        danaHistoryRecordDao.deleteAll()
+    }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "danars_settings",

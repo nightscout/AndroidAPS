@@ -54,7 +54,7 @@ class MasterDocVerifier(
     class Opened(val configuration: NSRunningConfiguration, val signedAt: Long?)
 
     /** The configuration in the doc [identifier], or null when this client must not use it (already logged). */
-    fun open(identifier: String, doc: JsonObject): Opened? {
+    suspend fun open(identifier: String, doc: JsonObject): Opened? {
         val signedText = (doc[SIGNED] as? JsonPrimitive)?.contentOrNull
         val key = keyForThisNightscout()
         if (key == null) {

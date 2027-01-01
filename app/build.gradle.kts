@@ -148,35 +148,19 @@ android {
         getByName("aapsclient2") { kotlin.directories.add("src/aapsclient/kotlin") }
         getByName("aapsclient3") { kotlin.directories.add("src/aapsclient/kotlin") }
 
-        // Instrumented tests that drive one pump, added only where that pump is in the build. An e2e
-        // test for a Dana emulator has nothing to test without :pump:dana:danar, so it should not compile
-        // there - and before this it did not compile for a follower either, it just failed unnoticed
-        // because CI only builds `full`: :app:compileAapsclientDebugAndroidTestKotlin was red on dev
-        // with "Unresolved reference 'dana'".
+        // Instrumented tests that drive one pump or CGM. They start the whole app, so they are compiled
+        // here, but the files belong to the driver: `src/appTest/kotlin` of its module. Every driver in
+        // settings.gradle is looked at, so a new one needs no change here, and a removed one takes its
+        // tests with it. The folder is not called androidTest, or CI would run it as a test of the module.
         //
-        // Keyed on the module being in settings.gradle, the same single source of truth the driver
-        // dependencies above are derived from, so removing a pump takes its tests with it. Dana R and
-        // Dana RS are separate keys so either one can be removed alone; `dana/common` holds the base
-        // class both use and needs only :pump:dana:common.
-        val pumpTestSources = mapOf(
-            ":pump:carelevo" to "src/androidTestPumps/carelevo/kotlin",
-            ":pump:dana:common" to "src/androidTestPumps/dana/common/kotlin",
-            ":pump:dana:danar" to "src/androidTestPumps/dana/danar/kotlin",
-            ":pump:dana:danars" to "src/androidTestPumps/dana/danars/kotlin",
-            ":pump:diaconn" to "src/androidTestPumps/diaconn/kotlin",
-            ":pump:equil" to "src/androidTestPumps/equil/kotlin",
-            ":pump:medtrum" to "src/androidTestPumps/medtrum/kotlin",
-            // A CGM driver that only full and pumpcontrol link, see the dependencies below.
-            ":plugins:source:libre2" to "src/androidTestCgm/libre2/kotlin",
-            ":pump:omnipod:common" to "src/androidTestPumps/omnipod/common/kotlin",
-            ":pump:omnipod:dash" to "src/androidTestPumps/omnipod/dash/kotlin",
-            ":pump:omnipod:omnipod5" to "src/androidTestPumps/omnipod/omnipod5/kotlin"
-        )
+        // Only for the flavors that link the drivers, see the dependencies below.
+        val driverTestSources = rootProject.subprojects
+            .filter { it.path.startsWith(":pump:") || it.path.startsWith(":plugins:source:") }
+            .map { it.projectDir.resolve("src/appTest/kotlin") }
+            .filter { it.isDirectory }
         listOf("androidTestFull", "androidTestPumpcontrol").forEach { name ->
             findByName(name)?.let { set ->
-                pumpTestSources.forEach { (path, dir) ->
-                    if (rootProject.findProject(path) != null) set.kotlin.directories.add(dir)
-                }
+                driverTestSources.forEach { set.kotlin.directories.add(it.path) }
             }
         }
     }
@@ -267,6 +251,14 @@ dependencies {
     api(libs.jetbrains.androidx.compose.navigation)
 }
 
+
+// PreferenceKeySnapshotTest and PumpLimitsRecordTest read these files of the drivers. Gradle has to know them, or a
+// change in one of them alone would not run the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.subprojects.flatMap { listOf(it.file("prefs-schema.txt"), it.file("pump-limits.txt")) })
+        .withPropertyName("driverRecords")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
 
 println("-------------------")
 println("isMaster: ${isMaster()}")

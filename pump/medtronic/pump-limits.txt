@@ -1,0 +1,119 @@
+PumpLimitsRecordTest in :app compares every pump of this module with this record. The values are in pump units.
+Change a line only by hand, and only when the value of the pump has to change.
+
+MedtronicPumpPlugin starts with MEDTRONIC_522_722.
+
+[MEDTRONIC_512_712]
+stored: database MEDTRONIC_512_517, JSON "MEDTRONIC_512_712"
+name: "Medtronic 512/712", a client reads it as MEDTRONIC_512_712
+user log: Medtronic
+pump type: MEDTRONIC_512_712
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>35.0 60.0>35.0, up to 50 checksum 3795851097
+
+[MEDTRONIC_515_715]
+stored: database MEDTRONIC_515_715, JSON "MEDTRONIC_515_715"
+name: "Medtronic 515/715", a client reads it as MEDTRONIC_515_715
+user log: VirtualPump
+pump type: MEDTRONIC_515_715
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>35.0 60.0>35.0, up to 50 checksum 3795851097
+
+[MEDTRONIC_522_722]
+stored: database MEDTRONIC_522_722, JSON "MEDTRONIC_522_722"
+name: "Medtronic 522/722", a client reads it as MEDTRONIC_522_722
+user log: VirtualPump
+pump type: MEDTRONIC_522_722
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>35.0 60.0>35.0, up to 50 checksum 3795851097
+
+[MEDTRONIC_523_723_REVEL]
+stored: database MEDTRONIC_523_723_REVEL, JSON "MEDTRONIC_523_723_REVEL"
+name: "Medtronic 523/723 (Revel)", a client reads it as MEDTRONIC_523_723_REVEL
+user log: Medtronic
+pump type: MEDTRONIC_523_723_REVEL
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.025, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: 0.025 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.025 0.026>0.025 0.07>0.075 0.12>0.125 0.33>0.325 0.98>0.975 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>35.0 60.0>35.0, up to 50 checksum 3794188866
+
+[MEDTRONIC_554_754_VEO]
+stored: database MEDTRONIC_554_754_VEO, JSON "MEDTRONIC_554_754_VEO"
+name: "Medtronic 554/754 (Veo)", a client reads it as MEDTRONIC_554_754_VEO
+user log: VirtualPump
+pump type: MEDTRONIC_554_754_VEO
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.025, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: 0.025 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.025 0.026>0.025 0.07>0.075 0.12>0.125 0.33>0.325 0.98>0.975 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>35.0 60.0>35.0, up to 50 checksum 3794188866

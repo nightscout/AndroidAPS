@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.keys.interfaces.TextRef
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class MsgInitConnStatusTime(
     injector: MetroMemberInjector
@@ -24,7 +25,7 @@ class MsgInitConnStatusTime(
             // The same switch as in Configuration. Turning the plugins on and off here left the screens on the old driver.
             configBuilder.performPluginSwitch(danaRKoreanPlugin, true, PluginType.PUMP)
             danaPump.reset() // mark not initialized
-            pumpSync.connectNewPump()
+            runBlocking { pumpSync.connectNewPump() }
             // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
             appScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.pump_driver_change)) } // force new connection
             failed = false

@@ -1,12 +1,9 @@
 package app.aaps.implementation.sharedPreferences
 
 import app.aaps.core.data.model.devAssert
-import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.utils.DateUtil
@@ -58,7 +55,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.Volatile
 import kotlin.math.max
 import kotlin.math.min
@@ -69,9 +65,8 @@ import kotlin.math.min
 class PreferencesImpl(
     private val sp: KeyValueStore,
     private val profileUtil: () -> ProfileUtil,
-    private val profileFunction: () -> ProfileFunction,
     private val hardLimits: () -> HardLimits,
-    private val persistenceLayer: PersistenceLayer,
+    private val simpleModeLimits: () -> SimpleModeLimits,
     private val config: Config,
     private val dateUtil: DateUtil,
 ) : Preferences {
@@ -532,23 +527,19 @@ class PreferencesImpl(
             }
         else key.defaultValue
 
-    private fun calculatePreference(key: DoublePreferenceKey): Double =
-        limit(
+    private fun calculatePreference(key: DoublePreferenceKey): Double {
+        val fromProfile = simpleModeLimits().highestBasal()?.let { it * 3 } ?: key.defaultValue
+        return limit(
             key, when (key) {
-                DoubleKey.ApsMaxBasal  -> runBlocking { profileFunction().getProfile() }?.getMaxDailyBasal()?.let { it * 3 } ?: key.defaultValue
-                DoubleKey.ApsSmbMaxIob -> recentMaxBolus() + (runBlocking { profileFunction().getProfile() }?.getMaxDailyBasal()?.let { it * 3 } ?: key.defaultValue)
-                DoubleKey.ApsAmaMaxIob -> runBlocking { profileFunction().getProfile() }?.getMaxDailyBasal()?.let { it * 3 } ?: key.defaultValue
+                DoubleKey.ApsMaxBasal  -> fromProfile
+                DoubleKey.ApsSmbMaxIob -> recentMaxBolus() + fromProfile
+                DoubleKey.ApsAmaMaxIob -> fromProfile
                 else                   -> error("Unsupported key calculation")
             })
+    }
 
     private fun limit(key: DoublePreferenceKey, calculated: Double) = min(key.max, max(key.min, calculated))
-    private fun recentMaxBolus(): Double =
-        runBlocking {
-            persistenceLayer
-                .getBolusesFromTime(dateUtil.now() - T.days(7).msecs(), true)
-                .maxOfOrNull { it.amount }
-                ?: hardLimits().maxBolus()
-        }
+    private fun recentMaxBolus(): Double = simpleModeLimits().largestRecentBolus() ?: hardLimits().maxBolus()
 
     override fun getAllPreferenceKeys(): List<PreferenceKey> =
         prefsList.filterIsInstance<PreferenceKey>()

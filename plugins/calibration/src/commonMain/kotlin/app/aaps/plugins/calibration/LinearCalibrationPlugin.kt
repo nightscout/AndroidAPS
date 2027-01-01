@@ -44,7 +44,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 
 @Inject
@@ -242,7 +241,7 @@ class LinearCalibrationPlugin(
             text = rh.gs(CalibrationStrings.sensor_change_detected_text, dateUtil.timeString(detectedAt)),
             actions = listOf(
                 NotificationAction(CalibrationStrings.sensor_change_detected_action) {
-                    runBlocking { insertSensorChange(detectedAt) }
+                    pluginScope.launch { insertSensorChange(detectedAt) }
                 }
             )
         )

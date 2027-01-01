@@ -8,12 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,11 +21,8 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -42,8 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilStrings
@@ -57,10 +51,7 @@ private val NormalColor = Color.Unspecified
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EquilHistoryScreen(
-    viewModel: EquilHistoryViewModel,
-    onNavigateBack: () -> Unit
-) {
+internal fun EquilHistoryScreen(viewModel: EquilHistoryViewModel) {
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val commandHistory by viewModel.filteredCommandHistory.collectAsStateWithLifecycle()
     val pumpEvents by viewModel.pumpEvents.collectAsStateWithLifecycle()
@@ -69,54 +60,48 @@ internal fun EquilHistoryScreen(
     val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        topBar = {
-            AapsTopAppBar(
-                title = { Text(stringResource(EquilStrings.equil_title_history_events)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
-                    }
-                }
+    Column(modifier = Modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
+            Tab(
+                selected = pagerState.currentPage == 0,
+                onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+                text = { Text(stringResource(EquilStrings.equil_tab_action)) }
+            )
+            Tab(
+                selected = pagerState.currentPage == 1,
+                onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+                text = { Text(stringResource(EquilStrings.equil_tab_equil)) }
             )
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
-                Tab(
-                    selected = pagerState.currentPage == 0,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                    text = { Text(stringResource(EquilStrings.equil_tab_action)) }
-                )
-                Tab(
-                    selected = pagerState.currentPage == 1,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                    text = { Text(stringResource(EquilStrings.equil_tab_equil)) }
-                )
-            }
 
-            if (isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                    beyondViewportPageCount = 0
-                ) { page ->
-                    when (page) {
-                        0 -> CommandHistoryTab(commandHistory, selectedGroup, viewModel)
-                        1 -> PumpEventTab(pumpEvents)
-                    }
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 0
+            ) { page ->
+                when (page) {
+                    0 -> CommandHistoryTab(commandHistory, selectedGroup, viewModel)
+                    1 -> PumpEventTab(pumpEvents)
                 }
             }
         }
     }
+}
+
+/** The time a record was made. At least as wide as before, and wider where the font of the phone needs it: never cut. */
+@Composable
+private fun RecordTime(millis: Long) {
+    Text(
+        text = EquilHistoryText.dateTime(millis),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.widthIn(min = 120.dp),
+        maxLines = 1
+    )
 }
 
 // region Tab 1: Command history
@@ -152,12 +137,7 @@ private fun CommandHistoryRow(record: EquilHistoryRecord, viewModel: EquilHistor
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Text(
-            text = EquilHistoryText.dateTime(record.timestamp),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.width(120.dp),
-            maxLines = 1
-        )
+        RecordTime(record.timestamp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             record.type?.let {
@@ -299,12 +279,7 @@ private fun PumpEventRow(item: PumpEventItem) {
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Text(
-            text = EquilHistoryText.dateTime(item.timestamp),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.width(120.dp),
-            maxLines = 1
-        )
+        RecordTime(item.timestamp)
         Spacer(Modifier.width(8.dp))
         Text(
             text = text,

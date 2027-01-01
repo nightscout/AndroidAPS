@@ -96,7 +96,7 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   no action for the pump (A5 is not possible; write the exception). A state that the pump's status shows (Dana: bolus
   block, time difference, daily limit near) is a CONDITION. Never guess the pump's alarm state from the link.
 - Delete what the driver had of its own: notification ids, an alarm reporter, its sounds. A new preference key (the
-  times the alerts were raised) goes into the golden list `app/src/testFull/resources/prefs-schema.txt`.
+  times the alerts were raised) goes into the golden list, `prefs-schema.txt` in the folder of the driver's module.
 - The emulator raises the pump's alarms with the real bytes, so S9 runs. Before, the Dana RS emulator sent none and
   S9 was `@Ignore`d, which looked like a pass.
 - A pump that the user changes (a pod, a patch): no new alert while the change runs, the user is already at it. A
@@ -385,7 +385,7 @@ real pump:
    `PumpModelCatalogue` with `XxxPumpModel.entries` and an `ExternalOptionCatalogue` with `XxxOptions.entries`. A catalogue
    that registers itself with `@ContributesIntoSet` from commonMain puts the pump into the list of each platform, also of
    one that has no driver for it. Look for this after a merge, too: Medtrum had it from `dev41` (2026-12-31). When the
-   limits of a pump change on purpose, change `app/src/testFull/resources/pump-limits.txt` in the same commit.
+   limits of a pump change on purpose, change `pump-limits.txt` of its module in the same commit.
 6. The history database in shared code: Room for every target, suspend DAO calls (`5a90da2ee0`). Check on the real
    pump that the old records are still there after the update. When the database is in the driver's own module, as
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its

@@ -150,8 +150,8 @@ class PluginSwitchHandler(
         }
     }
 
-    // Serialize plugin-state mutations (switchMutex) and move the blocking work off the main thread — both
-    // requestPluginSwitch and confirmPumpPluginSwitch persist settings and run runBlocking pump-sync.
+    // Serialize plugin-state mutations (switchMutex) and keep the work off the main thread — the switch stops one plugin,
+    // starts the other one and saves the settings.
     private suspend fun <T> runPluginSwitch(block: suspend () -> T): T =
         switchMutex.withLock {
             withContext(ioDispatcher) {

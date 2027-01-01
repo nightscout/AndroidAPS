@@ -79,7 +79,7 @@ class PreferenceImportApplier(
 
     /** Works out what would change, and writes nothing. For the confirm screen. */
     fun preview(prefs: Prefs, keepPumpSettings: Boolean): ImportExportPrefs.ImportOutcome =
-        run(prefs.values, keepPumpSettings, write = false)
+        sort(prefs.values, keepPumpSettings).outcome
 
     /**
      * Applies the file. Migrates it, writes once, then publishes once.
@@ -98,7 +98,9 @@ class PreferenceImportApplier(
         // reads. Same order as start-up, see AppStartSequence.migratePreferences.
         val legacyInsulins = legacyInsulinsOf(migrated)
         migrations.migrate(migrated)
-        val outcome = run(migrated.asTextMap(), keepPumpSettings, write = true)
+        val sorted = sort(migrated.asTextMap(), keepPumpSettings)
+        write(sorted)
+        val outcome = sorted.outcome
         // After the write, so nothing the file carried can replace the catalogue afterwards.
         val added = legacyInsulins.map { insulinManager.seedFromMigration(it).insulinLabel }
         if (added.isNotEmpty()) aapsLogger.info(LTag.CORE, "Import: insulin from the v3 backup added to the list: $added")
@@ -134,7 +136,11 @@ class PreferenceImportApplier(
         const val SINGLE = "import"
     }
 
-    private fun run(values: Map<String, String>, keepPumpSettings: Boolean, write: Boolean): ImportExportPrefs.ImportOutcome {
+    /** The values of a file, sorted: what they come to, and the changes to write. */
+    private class Sorted(val outcome: ImportExportPrefs.ImportOutcome, val edits: List<KeyValueStore.Editor.() -> Unit>, val synced: List<NonPreferenceKey>)
+
+    /** Sorts the values and writes nothing. */
+    private fun sort(values: Map<String, String>, keepPumpSettings: Boolean): Sorted {
         val resolver = resolverFactory.create()
         val edits = mutableListOf<KeyValueStore.Editor.() -> Unit>()
 
@@ -213,15 +219,7 @@ class PreferenceImportApplier(
             }
         }
 
-        if (write && edits.isNotEmpty()) {
-            // One batch, then one publish. Not ~500 puts: those are ~500 separate commits, they let a
-            // collector see a half-imported store, and each one stamps a synced key on the way past.
-            store.edit(commit = true) { edits.forEach { it() } }
-            preferences.reloadFromStore()
-            stampSyncedKeys(syncedWritten)
-        }
-
-        return ImportExportPrefs.ImportOutcome(
+        val outcome = ImportExportPrefs.ImportOutcome(
             changed = edits.size,
             unchanged = unchanged,
             pumpSkipped = pumpSkipped,
@@ -231,6 +229,16 @@ class PreferenceImportApplier(
             unresolved = unresolved,
             unreadable = unreadable
         )
+        return Sorted(outcome, edits, syncedWritten)
+    }
+
+    private suspend fun write(sorted: Sorted) {
+        if (sorted.edits.isEmpty()) return
+        // One batch, then one publish. Not ~500 puts: those are ~500 separate commits, they let a
+        // collector see a half-imported store, and each one stamps a synced key on the way past.
+        store.editAndSave { sorted.edits.forEach { it() } }
+        preferences.reloadFromStore()
+        stampSyncedKeys(sorted.synced)
     }
 
     /**

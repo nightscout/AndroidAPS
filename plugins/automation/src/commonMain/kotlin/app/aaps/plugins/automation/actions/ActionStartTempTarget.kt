@@ -120,7 +120,7 @@ class ActionStartTempTarget(
         highTarget = profileUtil.convertToMgdl(value.value, value.units)
     )
 
-    override fun isValid(): Boolean =
+    override suspend fun isValid(): Boolean =
         if (value.units == GlucoseUnit.MMOL) { // mmol
             value.value in Constants.TT_RANGE_MMOL && duration.value > 0
         } else { // mg/dL

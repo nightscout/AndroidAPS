@@ -53,7 +53,7 @@ interface APS {
      *
      * Remember calculation must be as fast as possible. It's called very often
      */
-    fun getIsfMgdl(profile: Profile, caller: String): Double? = error("Not implemented")
+    suspend fun getIsfMgdl(profile: Profile, caller: String): Double? = error("Not implemented")
 
     /**
      * Calculate current IC

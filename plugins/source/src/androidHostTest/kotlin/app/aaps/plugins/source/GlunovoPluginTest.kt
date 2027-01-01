@@ -50,7 +50,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When plugin disabled then do nothing`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, false)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, false) }
 
         // WHEN
         glunovoPlugin.handleNewData()
@@ -62,7 +62,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When new glucose and calibration data then insert it`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         val now = 1678886400000L
         whenever(dateUtil.now()).thenReturn(now)
         whenever(preferences.get(GlunovoLongKey.LastProcessedTimestamp)).thenReturn(0L)
@@ -101,7 +101,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When data is old then skip it`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         val now = 1678886400000L
         val lastProcessed = now - 2000
         whenever(dateUtil.now()).thenReturn(now)
@@ -125,7 +125,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When data is in future then skip it`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         val now = 1678886400000L
         whenever(dateUtil.now()).thenReturn(now)
         whenever(preferences.get(GlunovoLongKey.LastProcessedTimestamp)).thenReturn(0L)
@@ -148,7 +148,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When glucose value is out of bounds (low) then skip it`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         val now = 1678886400000L
         whenever(dateUtil.now()).thenReturn(now)
         whenever(preferences.get(GlunovoLongKey.LastProcessedTimestamp)).thenReturn(0L)
@@ -172,7 +172,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When glucose value is out of bounds (high) then skip it`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         val now = 1678886400000L
         whenever(dateUtil.now()).thenReturn(now)
         whenever(preferences.get(GlunovoLongKey.LastProcessedTimestamp)).thenReturn(0L)
@@ -196,7 +196,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When content resolver throws SecurityException then log error`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         val exception = SecurityException("Permission denied")
         whenever(contentResolver.query(any(), any(), any(), any(), any())).thenThrow(exception)
 
@@ -212,7 +212,7 @@ class GlunovoPluginTest : TestBaseWithProfile() {
     @Test
     fun `When content resolver query returns null then do nothing`() {
         // GIVEN
-        glunovoPlugin.setPluginEnabledBlocking(PluginType.BGSOURCE, true)
+        runBlocking { glunovoPlugin.setPluginEnabledDirectly(PluginType.BGSOURCE, true) }
         whenever(contentResolver.query(any(), any(), any(), any(), any())).thenReturn(null)
 
         // WHEN

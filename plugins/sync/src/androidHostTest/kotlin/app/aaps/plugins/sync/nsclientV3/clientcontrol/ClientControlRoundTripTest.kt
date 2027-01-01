@@ -313,7 +313,7 @@ internal class ClientControlRoundTripTest {
     }
 
     /** A signed master→client progress frame as the WS layer would hand it to onProgressDoc. */
-    private fun progressDoc(
+    private suspend fun progressDoc(
         phase: ProgressPhase, percent: Int = 0, status: String = "", insulin: Double = 2.0,
         delivered: Double = 0.0, ts: Long = now, signSecret: ByteArray = secret
     ): JsonObject {
@@ -329,7 +329,7 @@ internal class ClientControlRoundTripTest {
     }
 
     /** A signed ACK doc as the WS layer would hand it to onAckDoc. [signSecret] lets a test forge one. */
-    private fun ackDoc(phase: AckPhase, status: AckStatus, reason: String? = null, payload: String? = null, ctr: Long = counter, signSecret: ByteArray = secret): JsonObject {
+    private suspend fun ackDoc(phase: AckPhase, status: AckStatus, reason: String? = null, payload: String? = null, ctr: Long = counter, signSecret: ByteArray = secret): JsonObject {
         val ack = ClientControlCrypto.signAck(signSecret, AckEnvelope(clientId, ctr, phase, status, reason, payload, timestamp = now, signature = ""))
         return buildJsonObject { put("ack", json.encodeToJsonElement(AckEnvelope.serializer(), ack)) }
     }
