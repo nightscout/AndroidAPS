@@ -38,6 +38,7 @@ internal data class RemoteFood(
     @SerialName("fat") @Serializable(with = NsDecimalSerializer::class) val fat: Double? = null,
     // Added by AAPS 4.1. Older versions do not know them and leave them as they are.
     @SerialName("fiber") @Serializable(with = NsDecimalSerializer::class) val fiber: Double? = null,
+    @SerialName("sugars") @Serializable(with = NsDecimalSerializer::class) val sugars: Double? = null,
     @SerialName("barcode") val barcode: String? = null,
     @SerialName("note") val note: String? = null,
     @SerialName("image") val image: String? = null,

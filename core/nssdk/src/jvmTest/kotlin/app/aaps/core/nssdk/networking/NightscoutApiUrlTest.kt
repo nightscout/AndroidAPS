@@ -177,7 +177,7 @@ class NightscoutApiUrlTest {
         assertThat(sent.target).isEqualTo("/api/v3/food/f1")
         val body = Json.parseToJsonElement(sent.body!!.utf8()).jsonObject
         assertThat(body.keys).containsExactly(
-            "name", "category", "subcategory", "unit", "portion", "carbs", "fat", "protein", "energy", "gi", "fiber", "barcode", "note", "image"
+            "name", "category", "subcategory", "unit", "portion", "carbs", "fat", "protein", "energy", "gi", "fiber", "sugars", "barcode", "note", "image"
         )
         assertThat(body["name"]!!.jsonPrimitive.content).isEqualTo("Apple")
         // A whole value stays a whole number, so older AAPS versions can read it.

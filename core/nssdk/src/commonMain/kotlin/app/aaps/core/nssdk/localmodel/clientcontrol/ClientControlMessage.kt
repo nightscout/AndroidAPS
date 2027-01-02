@@ -304,6 +304,7 @@ data class BatchActionDto(
     val foodProtein: Double? = null,
     val foodEnergy: Double? = null,
     val foodFiber: Double? = null,
+    val foodSugars: Double? = null,
     val foodBarcode: String? = null,
     val foodNote: String? = null,
     val foodImage: String? = null

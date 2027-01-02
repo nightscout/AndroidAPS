@@ -23,6 +23,7 @@ fun NSFood.toFood(): FD =
         image = image?.ifBlank { null },
         note = note?.ifBlank { null },
         fiber = fiber,
+        sugars = sugars,
         ids = IDs(nightscoutId = identifier)
     )
 
@@ -44,5 +45,6 @@ fun FD.toNSFood(): NSFood =
         image = image,
         note = note,
         fiber = fiber,
+        sugars = sugars,
         identifier = ids.nightscoutId,
     )

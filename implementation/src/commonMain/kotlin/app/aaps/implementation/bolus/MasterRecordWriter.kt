@@ -405,7 +405,7 @@ class MasterRecordWriter(
                 energy = save.energy
             ).let { values ->
                 if (!save.newFieldsKnown) values
-                else values.copy(barcode = save.barcode, note = save.note, fiber = save.fiber, image = save.image)
+                else values.copy(barcode = save.barcode, note = save.note, fiber = save.fiber, sugars = save.sugars, image = save.image)
             }
             persistenceLayer.insertOrUpdateFood(food)
             uel.log(action = Action.FOOD, source = source, note = save.name)

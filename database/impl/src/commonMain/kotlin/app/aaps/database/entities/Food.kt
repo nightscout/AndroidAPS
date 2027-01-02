@@ -48,7 +48,8 @@ data class Food(
     var barcode: String? = null, // barcode of the product, when imported from Open Food Facts
     var image: String? = null, // web address (URL) of the picture of the product, from Open Food Facts
     var note: String? = null, // free text written by the user
-    var fiber: Double? = null // in grams, as written on the package
+    var fiber: Double? = null, // in grams, as written on the package
+    var sugars: Double? = null // in grams, as written on the package. They are a part of the carbs
 
 ) : TraceableDBEntry {
 
@@ -67,6 +68,7 @@ data class Food(
         if (image != other.image) return false
         if (note != other.note) return false
         if (fiber != other.fiber) return false
+        if (sugars != other.sugars) return false
         return unit == other.unit
     }
 
@@ -86,6 +88,7 @@ data class Food(
         image = other.image
         note = other.note
         fiber = other.fiber
+        sugars = other.sugars
         interfaceIDs.nightscoutId = other.interfaceIDs.nightscoutId
     }
 }

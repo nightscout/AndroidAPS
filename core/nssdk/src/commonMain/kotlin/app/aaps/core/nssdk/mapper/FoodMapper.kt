@@ -44,6 +44,7 @@ internal fun RemoteFood.toNSFood(): NSFood? {
                 energy = energy,
                 gi = gi,
                 fiber = fiber,
+                sugars = sugars,
                 barcode = barcode,
                 note = note,
                 image = image
@@ -71,6 +72,7 @@ internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
     put("energy", energy?.let { nsDecimal(it) } ?: JsonNull)
     put("gi", gi)
     put("fiber", fiber?.let { nsDecimal(it) } ?: JsonNull)
+    put("sugars", sugars?.let { nsDecimal(it) } ?: JsonNull)
     put("barcode", barcode)
     put("note", note)
     put("image", image)
@@ -98,6 +100,7 @@ internal fun NSFood.toRemoteFood(): RemoteFood =
         energy = energy,
         gi = gi,
         fiber = fiber,
+        sugars = sugars,
         barcode = barcode,
         note = note,
         image = image

@@ -295,7 +295,7 @@ internal class FoodManagementViewModelTest {
 
     private val chocolate = FD(
         id = 7, name = "Chocolate", portion = 100.0, carbs = 57.5, fat = 31.0, protein = 6.3, energy = 2252.0,
-        barcode = "3017620422003", image = "https://example.org/c.jpg", note = "for sport", fiber = 3.4,
+        barcode = "3017620422003", image = "https://example.org/c.jpg", note = "for sport", fiber = 3.4, sugars = 56.3,
         ids = IDs(nightscoutId = "c1")
     )
 
@@ -336,6 +336,7 @@ internal class FoodManagementViewModelTest {
         assertThat(save.barcode).isEqualTo("3017620422003")
         assertThat(save.image).isEqualTo("https://example.org/c.jpg")
         assertThat(save.fiber).isEqualTo(3.4)
+        assertThat(save.sugars).isEqualTo(56.3)
         assertThat(save.newFieldsKnown).isTrue()
     }
 

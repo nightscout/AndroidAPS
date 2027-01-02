@@ -41,7 +41,8 @@ internal class FoodExtensionTest {
             barcode = "3017620422003",
             image = "food_3017620422003.jpg",
             note = "home recipe",
-            fiber = 1.4
+            fiber = 1.4,
+            sugars = 8.1
         )
 
     private fun sampleEntity(): Food =
@@ -73,7 +74,8 @@ internal class FoodExtensionTest {
             barcode = "5000112637922",
             image = "food_3017620422003.jpg",
             note = "green ones only",
-            fiber = 2.4
+            fiber = 2.4,
+            sugars = 10.4
         )
 
     @Test
@@ -137,6 +139,7 @@ internal class FoodExtensionTest {
         assertEquals("food_3017620422003.jpg", back.image)
         assertEquals("green ones only", back.note)
         assertEquals(2.4, back.fiber)
+        assertEquals(10.4, back.sugars)
 
         assertEquals("eSys", back.interfaceIDs.nightscoutSystemId)
         assertEquals("eId", back.interfaceIDs.nightscoutId)

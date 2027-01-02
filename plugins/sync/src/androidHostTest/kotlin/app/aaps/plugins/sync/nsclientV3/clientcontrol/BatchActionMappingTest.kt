@@ -277,7 +277,7 @@ class BatchActionMappingTest {
     fun aFoodSaveKeepsItsDecimalsAndTheNewFields() {
         val original = BatchAction.FoodSave(
             food = null, name = "Chocolate", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 57.5,
-            fat = 31.0, protein = 6.3, energy = 2252.4, barcode = "3017620422003", note = "for sport", fiber = 3.4,
+            fat = 31.0, protein = 6.3, energy = 2252.4, barcode = "3017620422003", note = "for sport", fiber = 3.4, sugars = 56.3,
             image = "https://example.org/c.jpg"
         )
 

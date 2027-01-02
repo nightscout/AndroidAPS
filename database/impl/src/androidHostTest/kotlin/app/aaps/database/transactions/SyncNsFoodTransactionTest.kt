@@ -172,12 +172,13 @@ class SyncNsFoodTransactionTest {
     }
 
     @Test
-    fun `barcode, picture, note and fiber come from Nightscout like the other fields`() = runTest {
+    fun `barcode, picture, note, fiber and sugars come from Nightscout like the other fields`() = runTest {
         fun withNewFields(id: Long, barcode: String?, note: String?) = createFood(id = id, nsId = "ns-123", name = "Apple", carbs = 15.0).apply {
             this.barcode = barcode
             image = "https://example.org/apple.jpg"
             this.note = note
             fiber = 2.4
+            sugars = 10.4
         }
         val existing = withNewFields(id = 1, barcode = "3017620422003", note = "green ones only")
         whenever(foodDao.findByNSId("ns-123")).thenReturn(existing)
@@ -198,6 +199,7 @@ class SyncNsFoodTransactionTest {
         assertThat(existing.barcode).isEqualTo("3017620422003")
         assertThat(existing.image).isEqualTo("https://example.org/apple.jpg")
         assertThat(existing.fiber).isEqualTo(2.4)
+        assertThat(existing.sugars).isEqualTo(10.4)
     }
 
     private fun createFood(

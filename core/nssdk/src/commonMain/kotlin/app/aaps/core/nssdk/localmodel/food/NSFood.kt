@@ -30,6 +30,7 @@ data class NSFood(
     var unit: String = "g",
     var gi: Int? = null, // not used yet
     var fiber: Double? = null, // in grams
+    var sugars: Double? = null, // in grams
     var barcode: String? = null, // barcode of the product
     var note: String? = null, // free text written by the user
     var image: String? = null // web address (URL) of the picture of the product

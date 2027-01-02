@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 37,
-    "identityHash": "f180075a6dc802eb87997249f7f5d270",
+    "identityHash": "a587e1eb5fe5648550565d4c829cad38",
     "entities": [
       {
         "tableName": "apsResults",
@@ -2455,7 +2455,7 @@
       },
       {
         "tableName": "foods",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `version` INTEGER NOT NULL, `dateCreated` INTEGER NOT NULL, `isValid` INTEGER NOT NULL, `referenceId` INTEGER, `name` TEXT NOT NULL, `category` TEXT, `subCategory` TEXT, `portion` REAL NOT NULL, `carbs` REAL NOT NULL, `fat` REAL, `protein` REAL, `energy` REAL, `unit` TEXT NOT NULL, `gi` INTEGER, `barcode` TEXT, `image` TEXT, `note` TEXT, `fiber` REAL, `nightscoutSystemId` TEXT, `nightscoutId` TEXT, `pumpType` TEXT, `pumpSerial` TEXT, `temporaryId` INTEGER, `pumpId` INTEGER, `startId` INTEGER, `endId` INTEGER, FOREIGN KEY(`referenceId`) REFERENCES `foods`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `version` INTEGER NOT NULL, `dateCreated` INTEGER NOT NULL, `isValid` INTEGER NOT NULL, `referenceId` INTEGER, `name` TEXT NOT NULL, `category` TEXT, `subCategory` TEXT, `portion` REAL NOT NULL, `carbs` REAL NOT NULL, `fat` REAL, `protein` REAL, `energy` REAL, `unit` TEXT NOT NULL, `gi` INTEGER, `barcode` TEXT, `image` TEXT, `note` TEXT, `fiber` REAL, `sugars` REAL, `nightscoutSystemId` TEXT, `nightscoutId` TEXT, `pumpType` TEXT, `pumpSerial` TEXT, `temporaryId` INTEGER, `pumpId` INTEGER, `startId` INTEGER, `endId` INTEGER, FOREIGN KEY(`referenceId`) REFERENCES `foods`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -2558,6 +2558,11 @@
           {
             "fieldPath": "fiber",
             "columnName": "fiber",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sugars",
+            "columnName": "sugars",
             "affinity": "REAL"
           },
           {
@@ -3363,7 +3368,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f180075a6dc802eb87997249f7f5d270')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a587e1eb5fe5648550565d4c829cad38')"
     ]
   }
 }

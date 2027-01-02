@@ -85,12 +85,13 @@ class FoodMigration37Test {
 
         migrate36to37()
 
-        connection.prepare("SELECT barcode, image, note, fiber FROM `$TABLE_FOODS`").use { s ->
+        connection.prepare("SELECT barcode, image, note, fiber, sugars FROM `$TABLE_FOODS`").use { s ->
             check(s.step())
             assertThat(s.isNull(0)).isTrue()
             assertThat(s.isNull(1)).isTrue()
             assertThat(s.isNull(2)).isTrue()
             assertThat(s.isNull(3)).isTrue()
+            assertThat(s.isNull(4)).isTrue()
         }
     }
 

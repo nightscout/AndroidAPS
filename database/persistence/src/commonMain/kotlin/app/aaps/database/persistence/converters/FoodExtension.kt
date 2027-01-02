@@ -24,6 +24,7 @@ fun Food.fromDb(): FD =
         image = this.image,
         note = this.note,
         fiber = this.fiber,
+        sugars = this.sugars,
         ids = this.interfaceIDs.fromDb()
     )
 
@@ -48,5 +49,6 @@ fun FD.toDb(): Food =
         image = this.image,
         note = this.note,
         fiber = this.fiber,
+        sugars = this.sugars,
         interfaceIDs_backing = this.ids.toDb()
     )

@@ -283,14 +283,14 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         assertThat(plan.lines[1].text).contains("14.8")
     }
 
-    private val chocolate = apple.copy(name = "Chocolate", barcode = "3017620422003", note = "for sport", fiber = 3.4, image = "https://example.org/c.jpg")
+    private val chocolate = apple.copy(name = "Chocolate", barcode = "3017620422003", note = "for sport", fiber = 3.4, sugars = 56.3, image = "https://example.org/c.jpg")
 
     @Test
-    fun `a change stores the barcode, the note, the fiber and the picture that it carries`() = runTest {
+    fun `a change stores the barcode, the note, the fiber, the sugars and the picture that it carries`() = runTest {
         whenever(persistenceLayer.getFoods()).thenReturn(listOf(chocolate))
 
         sut.saveFoods(
-            listOf(save(BatchAction.Remove.Ref(nsId = "f1"), carbs = 57.5).copy(barcode = "123", note = null, fiber = 4.0, image = null)),
+            listOf(save(BatchAction.Remove.Ref(nsId = "f1"), carbs = 57.5).copy(barcode = "123", note = null, fiber = 4.0, sugars = 50.5, image = null)),
             Sources.NSClient
         ) { }
 
@@ -299,12 +299,13 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         assertThat(stored.barcode).isEqualTo("123")
         assertThat(stored.note).isNull()
         assertThat(stored.fiber).isEqualTo(4.0)
+        assertThat(stored.sugars).isEqualTo(50.5)
         assertThat(stored.image).isNull()
     }
 
     /** An older client does not know these fields: its change must not remove them. */
     @Test
-    fun `a change from an older client keeps the barcode, the note, the fiber and the picture`() = runTest {
+    fun `a change from an older client keeps the barcode, the note, the fiber, the sugars and the picture`() = runTest {
         whenever(persistenceLayer.getFoods()).thenReturn(listOf(chocolate))
 
         sut.saveFoods(listOf(save(BatchAction.Remove.Ref(nsId = "f1")).copy(newFieldsKnown = false)), Sources.NSClient) { }
@@ -313,6 +314,7 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         assertThat(stored.barcode).isEqualTo("3017620422003")
         assertThat(stored.note).isEqualTo("for sport")
         assertThat(stored.fiber).isEqualTo(3.4)
+        assertThat(stored.sugars).isEqualTo(56.3)
         assertThat(stored.image).isEqualTo("https://example.org/c.jpg")
     }
 }

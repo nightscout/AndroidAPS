@@ -80,7 +80,10 @@ class FoodDecimalTest {
 
     @Test
     fun `the values come back the same after an upload and a download`() {
-        val food = food(carbs = 14.8, fat = 0.4, protein = 9.0, energy = 1050.5)
+        val food = food(carbs = 14.8, fat = 0.4, protein = 9.0, energy = 1050.5).apply {
+            fiber = 3.4
+            sugars = 10.4
+        }
 
         val back = requireNotNull(upload(food).toNSFood())
 
@@ -88,6 +91,8 @@ class FoodDecimalTest {
         assertThat(back.fat).isEqualTo(0.4)
         assertThat(back.protein).isEqualTo(9.0)
         assertThat(back.energy).isEqualTo(1050.5)
+        assertThat(back.fiber).isEqualTo(3.4)
+        assertThat(back.sugars).isEqualTo(10.4)
     }
 
     @Test
