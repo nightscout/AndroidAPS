@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS Daten sind %1$s alt! Prüfe Deinen Sensor, xDrip+, NS, AAPS Einstellungen etc!</string>
     <string name="pref_vibrate_on_bolus">Bei Bolus vibrieren</string>
     <string name="units_short">E</string>
-    <string name="pref_display_settings">Anzeige</string>
     <string name="pref_graph_settings">Diagramm</string>
     <string name="pref_interface_settings">Aussehen</string>
     <string name="pref_tile_settings">Kachel</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Akkustand Smartphone</string>
     <string name="pref_show_rig_battery">Akkustand Rig</string>
     <string name="pref_show_basal_rate">Basalrate anzeigen</string>
-    <string name="pref_show_temp_target">Temporäres Ziel anzeigen</string>
-    <string name="pref_show_reservoir_level">Reservoirstand anzeigen</string>
     <string name="pref_show_loop_status">Loop Status anzeigen</string>
     <string name="pref_show_bg">BZ anzeigen</string>
     <string name="pref_show_bgi">Zeige BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 Stunden</string>
     <string name="pref_unicode_in_complications">Unicode in Komplikationen</string>
     <string name="pref_version">Version:</string>
-    <string name="pref_moreWatchfaceSettings">Weitere Watchface Einstellungen</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Schaue Dir bitte die Watchface-Konfiguration an.</string>
     <string name="menu_tempt">Temp. Ziel</string>
     <string name="menu_tempt_long">Temporäres Ziel</string>
     <string name="menu_wizard">Rechner</string>
