@@ -512,6 +512,13 @@ sealed class EventData : Event() {
          * does not send it.
          */
         val targets: ArrayList<Target> = ArrayList(),
+        /**
+         * The basal after now, for the basal band of the watch graph: the profile's segments and the part of a
+         * running temp basal up to its planned end. [basals] and [temps] end at now, because the code-based
+         * faces draw all of them and their chart follows the data. Empty from a phone that does not send them.
+         */
+        val basalsAhead: ArrayList<Basal> = ArrayList(),
+        val tempsAhead: ArrayList<TempBasal> = ArrayList(),
     ) : EventData() {
 
         /** One point of the target line, [mgdl] from [timeStamp] until the next point. */

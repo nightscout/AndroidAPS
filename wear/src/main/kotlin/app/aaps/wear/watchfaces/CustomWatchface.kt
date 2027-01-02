@@ -215,6 +215,17 @@ class CustomWatchface : BaseWatchFace(), CwfRenderTarget {
                 }
             }
             return buildList {
+                // The values of the loop that the dial shows. These rows were the "Display" screen
+                // of the settings menu. Only the code-based watch faces read them, so each of these
+                // faces has them on its own screen. Kept only while the CWF uses them.
+                listOf(
+                    PrefMap.SHOW_BG, PrefMap.SHOW_IOB, PrefMap.SHOW_DETAILED_IOB, PrefMap.SHOW_COB, PrefMap.SHOW_BGI,
+                    PrefMap.SHOW_DELTA, PrefMap.SHOW_AVG_DELTA, PrefMap.SHOW_DETAILED_DELTA, PrefMap.SHOW_DIRECTION, PrefMap.SHOW_AGO,
+                    PrefMap.SHOW_UPLOADER_BATTERY, PrefMap.SHOW_RIG_BATTERY, PrefMap.SHOW_TEMP_BASAL, PrefMap.SHOW_TEMP_TARGET,
+                    PrefMap.SHOW_RESERVOIR_LEVEL, PrefMap.SHOW_LOOP_STATUS
+                )
+                    .filter { it.changesTheDial(json) }
+                    .forEach { pref -> pref.toggle()?.let { add(it) } }
                 // Rows about what the dial shows: kept only while the CWF has something for them to
                 // act on.
                 listOf(PrefMap.SHOW_SECOND, PrefMap.SHOW_WEEK_NUMBER, PrefMap.PREF_DARK, PrefMap.PREF_MATCH_DIVIDER, PrefMap.SHOW_DATE)
@@ -248,6 +259,23 @@ class CustomWatchface : BaseWatchFace(), CwfRenderTarget {
                             entryValues = R.array.watchface_simplify_ui_values,
                             // The same literal SimpleUi.isEnabled() defaults to when the key is unset.
                             defaultValue = "off"
+                        )
+                    )
+                }
+                // Two settings of the chart on the dial, for a CWF that draws one: stronger basal
+                // lines, and the time range. The chart of this watch face uses them, also when the
+                // dial is drawn for the Watch Face Format face, so they are in the AAPS menu too.
+                // The BG graph of the screen, the tile and the complication does not use them.
+                if (json == null || ViewMap.CHART.isShownBy(json)) {
+                    add(WatchFaceSettingRow.Toggle(R.string.key_highlight_basals, R.string.pref_highlight_basals, false))
+                    add(
+                        WatchFaceSettingRow.Choice(
+                            key = R.string.key_chart_time_frame,
+                            title = R.string.pref_chart_timeframe,
+                            entries = R.array.chart_timeframe,
+                            entryValues = R.array.chart_timeframe_values,
+                            // The same literal BaseWatchFace reads when the key is not set.
+                            defaultValue = "3"
                         )
                     )
                 }
@@ -306,6 +334,19 @@ class CustomWatchface : BaseWatchFace(), CwfRenderTarget {
             json ?: return true
             return ViewMap.entries.any { it.visibilityPref == this && it.isShownBy(json) } ||
                 json.optJSONObject(JsonKeys.DYNPREF.key).keysOn(key)
+        }
+
+        /**
+         * As [isUsedBy], for the rows that were the "Display" screen. Three of them gate no view of
+         * their own, or not only one: they change how another value is written. Such a row is kept
+         * while the CWF shows that value. The loop status text has the IOB in it, and the BGI when
+         * that is on.
+         */
+        private fun PrefMap.changesTheDial(json: JSONObject?): Boolean = isUsedBy(json) || when (this) {
+            PrefMap.SHOW_DETAILED_IOB   -> PrefMap.SHOW_IOB.isUsedBy(json) || PrefMap.SHOW_LOOP_STATUS.isUsedBy(json)
+            PrefMap.SHOW_DETAILED_DELTA -> PrefMap.SHOW_DELTA.isUsedBy(json) || PrefMap.SHOW_AVG_DELTA.isUsedBy(json)
+            PrefMap.SHOW_BGI            -> PrefMap.SHOW_LOOP_STATUS.isUsedBy(json)
+            else                        -> false
         }
 
         /**

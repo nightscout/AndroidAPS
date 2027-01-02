@@ -8,7 +8,7 @@
         android:summary="Show Carbs point in graphs"
         android:summaryOn="@string/on"
         android:summaryOff="@string/off"
-        android:title="@string/pref_show_cob"
+        android:title="@string/pref_show_carbs"
         app:wear_iconOff="@drawable/settings_off"
         app:wear_iconOn="@drawable/settings_on" />
 
@@ -43,16 +43,6 @@
         app:wear_iconOn="@drawable/settings_on" />
 
     <CheckBoxPreference
-        android:defaultValue="false"
-        android:key="@string/key_highlight_basals"
-        android:summary="Better visible basal rate and temp basals"
-        android:summaryOn="@string/on"
-        android:summaryOff="@string/off"
-        android:title="@string/pref_highlight_basals"
-        app:wear_iconOff="@drawable/settings_off"
-        app:wear_iconOn="@drawable/settings_on" />
-
-    <CheckBoxPreference
         android:defaultValue="true"
         android:key="@string/key_prediction_lines"
         android:summary="show prediction lines"
@@ -71,13 +61,5 @@
         android:title="@string/pref_show_grid"
         app:wear_iconOff="@drawable/settings_off"
         app:wear_iconOn="@drawable/settings_on" />
-
-    <ListPreference
-        android:defaultValue="3"
-        android:entries="@array/chart_timeframe"
-        android:entryValues="@array/chart_timeframe_values"
-        android:key="@string/key_chart_time_frame"
-        android:title="@string/pref_chart_timeframe"
-        android:summary="%s" />
 
 </PreferenceScreen>
