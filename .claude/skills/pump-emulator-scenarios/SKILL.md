@@ -150,6 +150,13 @@ Only on a temporary emulator: the tests clear the app's settings. For example
 
 - An emulator that ends with exit code 139 when a bottom sheet opens (three times on Windows with `-no-window`, emulator
   37, 2026-12-31): its software graphics fail, not the app. Start it with `-gpu host`.
+- Give the emulator the small screen of CI: `-skin 320x640 -prop qemu.sf.lcd_density=160`. With `-no-window` the screen is
+  drawn in software: an emulator with a phone-sized screen used 8 to 12 cores of the PC while the app did almost nothing,
+  and 3 with the small one (2027-01-02).
+- After the boot, wait until the emulator is quiet: the first number of `adb -s <serial> shell cat /proc/loadavg` below 5.
+  Before that, Android can end the app because it starts too slowly. The run then says "Process crashed" with no test,
+  `adb` still ends with exit code 0, and the log says "failed to complete startup" and "bg anr". So look for the `OK (n tests)`
+  line, not for the exit code.
 - Two emulators next to an open Android Studio can be too much for the memory of the PC. Look at the free memory first.
 - Build: `./gradlew.bat :app:assembleFullDebug :app:assembleFullDebugAndroidTest` (`./gradlew` on macOS). When
   `Versions.appVersion` has no `-`, as in a release, uncommitted changes stop the build.
