@@ -13,7 +13,6 @@
     <string name="msg_warning_old">נתוני AAPS מלפני %1$s! בדקו את החיישן, הגדרות xDrip, NS, AAPS או אחר!</string>
     <string name="pref_vibrate_on_bolus">רטט במתן בולוס</string>
     <string name="units_short">יח\'</string>
-    <string name="pref_display_settings">תצוגה</string>
     <string name="pref_graph_settings">גרף</string>
     <string name="pref_interface_settings">ממשק</string>
     <string name="pref_tile_settings">אריחים</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">הצגת סוללת הטלפון</string>
     <string name="pref_show_rig_battery">הצגת סוללת ה-Rig</string>
     <string name="pref_show_basal_rate">הצגת מינון בזאלי</string>
-    <string name="pref_show_temp_target">הצגת יעד זמני</string>
-    <string name="pref_show_reservoir_level">הצגת הכמות במכל</string>
     <string name="pref_show_loop_status">הצגת סטטוס לולאה</string>
     <string name="pref_show_bg">הצגת רמת סוכר</string>
     <string name="pref_show_bgi">הצגת השפעת רמת הסוכר (BGI)</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 שעות</string>
     <string name="pref_unicode_in_complications">יוניקוד ברכיבים</string>
     <string name="pref_version">גירסה:</string>
-    <string name="pref_moreWatchfaceSettings">עוד הגדרות פני שעון</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">עיינו בהגדרות פני השעון בבקשה.</string>
     <string name="menu_tempt">יעד זמני</string>
     <string name="menu_tempt_long">יעד זמני</string>
     <string name="menu_wizard">מחשבון</string>
