@@ -193,7 +193,14 @@ interface MasterActionExecutor {
             val wizardDetail: EventData.WizardDetail? = null,
         ) : PrepareResult
 
-        data class Error(val message: String) : PrepareResult
+        /**
+         * The prepare is refused, and [message] tells why.
+         *
+         * [nothingToDeliver] is true when the calculation worked but gives no insulin and no carbs ("No insulin
+         * required"). This is a normal result, not a failure. A caller that runs more actions after this one can
+         * continue with them. Every other refusal (no pump, no profile, a limit) keeps it false.
+         */
+        data class Error(val message: String, val nothingToDeliver: Boolean = false) : PrepareResult
 
         /**
          * The prepare resolved to a no-op: nothing to do after caps/clamps (e.g. negative carbs entered with no COB

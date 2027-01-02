@@ -158,6 +158,11 @@ master_pump_model|StringNonKey|false
 master_reads_sensor|BooleanNonKey|false
 missed_bg_readings_threshold|IntKey|true
 nextPumpDisconnectedAlarm|LocalAlertLongKey|false
+nfccommunicator_clear_log|NfcIntentKey|false
+nfccommunicator_created_tags_v1|StringNonKey|true
+nfccommunicator_foreground_priority|BooleanKey|true
+nfccommunicator_log_v1|StringNonKey|false
+nfccommunicator_remotecommandsallowed|BooleanKey|true
 notification_reader_dedup_state|StringNonKey|true
 ns_alarm_stale_data_value|IntKey|true
 ns_alarm_urgent_stale_data_value|IntKey|true

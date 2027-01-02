@@ -59,6 +59,7 @@ import app.aaps.core.ui.compose.icons.IcPluginFood
 import app.aaps.core.ui.compose.icons.IcPluginGarmin
 import app.aaps.core.ui.compose.icons.IcPluginInsulin
 import app.aaps.core.ui.compose.icons.IcPluginMaintenance
+import app.aaps.core.ui.compose.icons.IcPluginNfc
 import app.aaps.core.ui.compose.icons.IcPluginNsClient
 import app.aaps.core.ui.compose.icons.IcPluginNsClientBg
 import app.aaps.core.ui.compose.icons.IcPluginObjectives
@@ -136,6 +137,7 @@ class UserEntryPresentationHelperImpl(
         Sources.LoopDialog          -> IcLoopClosed
         Sources.MDI                 -> IcMdi
         Sources.Maintenance         -> IcPluginMaintenance
+        Sources.NfcCommands         -> IcPluginNfc
         Sources.NSClient            -> IcPluginNsClient
         Sources.NSClientSource      -> IcPluginNsClientBg
         Sources.NSProfile           -> IcPluginNsClient
@@ -193,6 +195,7 @@ class UserEntryPresentationHelperImpl(
         Sources.NSClient            -> ElementType.AAPS.color()
         Sources.NSClientSource      -> ElementType.AAPS.color()
         Sources.NSProfile           -> ElementType.PROFILE_MANAGEMENT.color()
+        Sources.NfcCommands         -> ElementType.NFC.color()
         Sources.Note                -> ElementType.NOTE.color()
         Sources.Objectives          -> ElementType.AAPS.color()
         Sources.Overview            -> ElementType.AAPS.color()

@@ -293,9 +293,9 @@ class MasterActionExecutorImpl(
         if (!pump.isInitialized()) return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.wizard_pump_not_available))
 
         val pause = pauseSmb() ?: return smbBeingDelivered()
-        fun refused(message: String): MasterActionExecutor.PrepareResult {
+        fun refused(message: String, nothingToDeliver: Boolean = false): MasterActionExecutor.PrepareResult {
             smbPause.end(pause)
-            return MasterActionExecutor.PrepareResult.Error(message)
+            return MasterActionExecutor.PrepareResult.Error(message, nothingToDeliver)
         }
         val wizard = entry.doCalc(profile, profileName, actualBg)
 
@@ -312,7 +312,7 @@ class MasterActionExecutorImpl(
             return refused(rh.gs(CoreUiStrings.wizard_constraint_bolus_size, wizard.calculatedTotalInsulin))
         // A correction-only QuickWizard (0 carbs) that nets to nothing → reject rather than show an empty confirm.
         if (wizard.calculatedTotalInsulin <= 0.0 && wizard.carbs <= 0)
-            return refused(rh.gs(CoreUiStrings.wizard_no_insulin_required))
+            return refused(rh.gs(CoreUiStrings.wizard_no_insulin_required), nothingToDeliver = true)
         // Carbs only: nothing goes to the pump, so nothing to hold back.
         val givesInsulin = wizard.calculatedTotalInsulin > 0.0
         if (!givesInsulin) smbPause.end(pause)
@@ -377,9 +377,9 @@ class MasterActionExecutorImpl(
         val carbsAfterConstraints = constraintChecker.applyCarbsConstraints(ConstraintObject(inputs.carbs, aapsLogger)).value()
         if (carbsAfterConstraints != inputs.carbs) return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.wizard_carbs_constraint))
         val pause = pauseSmb() ?: return smbBeingDelivered()
-        fun refused(message: String): MasterActionExecutor.PrepareResult {
+        fun refused(message: String, nothingToDeliver: Boolean = false): MasterActionExecutor.PrepareResult {
             smbPause.end(pause)
-            return MasterActionExecutor.PrepareResult.Error(message)
+            return MasterActionExecutor.PrepareResult.Error(message, nothingToDeliver)
         }
         val wizard = bolusWizardProvider().doCalc(
             profile, profileName, tempTarget, carbsAfterConstraints, cob, inputs.bg, inputs.directCorrection, inputs.percentage,
@@ -396,7 +396,7 @@ class MasterActionExecutorImpl(
         // "no insulin required" instead of an empty confirmation. The guard lives here so every surface that recomputes
         // through this path — phone wizard dialog, client relay, watch — gets it (it was previously only in the wear handler).
         if (wizard.calculatedTotalInsulin <= 0.0 && wizard.carbs <= 0)
-            return refused(rh.gs(CoreUiStrings.wizard_no_insulin_required))
+            return refused(rh.gs(CoreUiStrings.wizard_no_insulin_required), nothingToDeliver = true)
         // A limit that leaves no insulin at all, and there are no carbs either: nothing would be given.
         if (capped && insulinAfterConstraints <= 0.0 && wizard.carbs <= 0)
             return refused(rh.gs(CoreUiStrings.wizard_constraint_bolus_size, wizard.calculatedTotalInsulin))

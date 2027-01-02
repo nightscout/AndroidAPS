@@ -42,6 +42,7 @@ enum class Sources : LogSource {
     Pump,               //The pump, when it is not known which one
     MDI,
     SMS,                //From SMS plugin
+    NfcCommands,        //From NFC Commands plugin
     Treatments,         //From Treatments plugin
     Wear,               //From Wear plugin
     Food,               //From Food plugin
