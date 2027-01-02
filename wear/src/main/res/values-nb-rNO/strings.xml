@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS-data er %1$s gamle! Sjekk din sensor, xDrip+, NS, AAPS-konfigurasjon eller annet!</string>
     <string name="pref_vibrate_on_bolus">Vibrer ved bolus</string>
     <string name="units_short">E</string>
-    <string name="pref_display_settings">Skjerm</string>
     <string name="pref_graph_settings">Graf</string>
     <string name="pref_interface_settings">Grensesnitt</string>
     <string name="pref_tile_settings">Fliser</string>
@@ -23,14 +22,13 @@
     <string name="pref_show_iob">Vis IOB</string>
     <string name="pref_show_detailed_iob">Vis detaljert IOB</string>
     <string name="pref_show_cob">Vis COB</string>
+    <string name="pref_show_carbs">Vis karbo</string>
     <string name="pref_show_delta">Vis delta</string>
     <string name="pref_show_detailed_delta">Vis detaljert delta</string>
     <string name="pref_show_avgdelta">Vis gj.snittsdelta</string>
     <string name="pref_show_phone_battery">Vis telefonbatteri</string>
     <string name="pref_show_rig_battery">Vis riggens batteri</string>
     <string name="pref_show_basal_rate">Vis basaldose</string>
-    <string name="pref_show_temp_target">Vis midlertidig mål</string>
-    <string name="pref_show_reservoir_level">Vis reservoarnivå</string>
     <string name="pref_show_loop_status">Vis loopstatus</string>
     <string name="pref_show_bg">Vis BS</string>
     <string name="pref_show_bgi">Vis BGI</string>
@@ -70,8 +68,6 @@
     <string name="duration_6_hours">6 timer</string>
     <string name="pref_unicode_in_complications">Unicode i komplikasjoner</string>
     <string name="pref_version">Versjon:</string>
-    <string name="pref_moreWatchfaceSettings">Flere innstillinger for urskive</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Vennligst sjekk urskiveinnstillinger.</string>
     <string name="menu_tempt">Midl. mål</string>
     <string name="menu_tempt_long">Midlertidig mål</string>
     <string name="menu_wizard">Kalkulator</string>
@@ -212,6 +208,8 @@
     <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Forhåndsvalg</string>
     <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
     <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Mål: %1$s %2$s</string>
+    <string name="profile_picker_active" comment="Second line of a row in the profile picker: this profile is the one in use now. The phone shows ACTIVE on the same profile.">Aktiv</string>
+    <string name="profile_picker_returns_to" comment="Line under the profile that runs now in the profile picker, for a temporary profile switch. %1$s=name of the profile that is in force again when the switch ends. Example: Returns to Day">Går tilbake til %1$s</string>
     <string name="tile_none">Ingen</string>
     <string name="tile_no_config">Ingen konfigurasjon tilgjengelig</string>
     <string name="wear_control_not_enabled">Styring fra klokke er deaktivert</string>
@@ -375,7 +373,7 @@
     <string name="loop_status_no_profile">Ingen profil angitt</string>
     <string name="loop_status_profile_percentage">Prosent</string>
     <string name="loop_status_profile_timeshift">Tidsforskyving</string>
-    <string name="loop_status_profile_returns_to" comment="Row label; the value is the name of the profile that is in force again when the temporary profile switch ends">Returnerer til</string>
+    <string name="loop_status_profile_returns_to" comment="Row label; the value is the name of the profile that is in force again when the temporary profile switch ends">Går tilbake til</string>
     <string name="loop_status_profile_percentage_value" comment="%1$d=percentage. Example: 120%">%1$d%%</string>
     <string name="loop_status_profile_timeshift_value" comment="%1$d=whole hours, shown with its sign. Example: +2h or -1h">%1$+dt</string>
     <string name="loop_status_sensitivity">Sensitivitet</string>

@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS podaci su stari %1$s! Proverite senzor, xDrip+, NS, AAPS podešavanja ili drugi izvor!</string>
     <string name="pref_vibrate_on_bolus">Vibracija tokom bolusa</string>
     <string name="units_short">J</string>
-    <string name="pref_display_settings">Prikaz</string>
     <string name="pref_graph_settings">Grafikon</string>
     <string name="pref_interface_settings">Interfejs</string>
     <string name="pref_tile_settings">Pločice</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Prikaži bateriju telefona</string>
     <string name="pref_show_rig_battery">Prikaži bateriju rig-a</string>
     <string name="pref_show_basal_rate">Prikaži bazalnu stopu</string>
-    <string name="pref_show_temp_target">Prikaži privremeni cilj</string>
-    <string name="pref_show_reservoir_level">Prikaži nivo rezervoara</string>
     <string name="pref_show_loop_status">Prikaži status petlje</string>
     <string name="pref_show_bg">Prikaži glukozu u krvi</string>
     <string name="pref_show_bgi">Prikaži BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 sati</string>
     <string name="pref_unicode_in_complications">Unicode u komplikacijama</string>
     <string name="pref_version">Verzija:</string>
-    <string name="pref_moreWatchfaceSettings">Još podešavanja watchface-a</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Proverite podešavanja watchface-a.</string>
     <string name="menu_tempt">Privremeni cilj</string>
     <string name="menu_tempt_long">Privremeni cilj</string>
     <string name="menu_wizard">Kalkulator</string>

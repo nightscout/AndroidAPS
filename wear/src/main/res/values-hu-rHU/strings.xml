@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Az AAPS adatai %1$s régiek! Ellenőrizze a szenzort, az xDrip+-t, az NS-t, az AAPS beállításait vagy mást!</string>
     <string name="pref_vibrate_on_bolus">Rezeg bólusnál</string>
     <string name="units_short">E</string>
-    <string name="pref_display_settings">Kijelző</string>
     <string name="pref_graph_settings">Grafikon</string>
     <string name="pref_interface_settings">Felület</string>
     <string name="pref_tile_settings">Csempék</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Telefon akkumulátorának megjelenítése</string>
     <string name="pref_show_rig_battery">Rig akkumulátorának megjelenítése</string>
     <string name="pref_show_basal_rate">Bázisütem megjelenítése</string>
-    <string name="pref_show_temp_target">Átmeneti célérték megjelenítése</string>
-    <string name="pref_show_reservoir_level">Tartályszint megjelenítése</string>
     <string name="pref_show_loop_status">Loop állapotának megjelenítése</string>
     <string name="pref_show_bg">VC megjelenítése</string>
     <string name="pref_show_bgi">BGI megjelenítése</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 óra</string>
     <string name="pref_unicode_in_complications">Unicode a komplikációkban</string>
     <string name="pref_version">Verzió:</string>
-    <string name="pref_moreWatchfaceSettings">További Számlap beállítások</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Nézze meg a számlap beállításokat.</string>
     <string name="menu_tempt">ÁC</string>
     <string name="menu_tempt_long">Átmeneti célérték</string>
     <string name="menu_wizard">Kalkulátor</string>

@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Dados AAPS são %1$s antigos! Verifique sensor, xDrip+, NS, configuração AAPS ou outra!</string>
     <string name="pref_vibrate_on_bolus">Vibrar no Bólus</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Ecrã</string>
     <string name="pref_graph_settings">Gráfico</string>
     <string name="pref_interface_settings">Interface</string>
     <string name="pref_tile_settings">Mosaicos</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Mostrar Bateria Telefone</string>
     <string name="pref_show_rig_battery">Mostrar Bateria Equipamento</string>
     <string name="pref_show_basal_rate">Mostrar Taxa Basal</string>
-    <string name="pref_show_temp_target">Mostrar Alvo Temporário</string>
-    <string name="pref_show_reservoir_level">Mostrar Nível do Reservatório</string>
     <string name="pref_show_loop_status">Mostrar Estado Loop</string>
     <string name="pref_show_bg">Mostrar Glicose</string>
     <string name="pref_show_bgi">Mostrar IG</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 horas</string>
     <string name="pref_unicode_in_complications">Unicode em Complicações</string>
     <string name="pref_version">Versão:</string>
-    <string name="pref_moreWatchfaceSettings">Mais definições da watchface</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Verifique a configuração da watchface, por favor.</string>
     <string name="menu_tempt">AlvoT</string>
     <string name="menu_tempt_long">Alvo temporário</string>
     <string name="menu_wizard">Calculadora</string>

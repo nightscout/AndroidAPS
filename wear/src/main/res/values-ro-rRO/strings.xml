@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Datele AAPS sunt vechi de %1$s! Verificați senzorul, xDrip+, NS, configurația AAPS sau altele!</string>
     <string name="pref_vibrate_on_bolus">Vibrare la bolus</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Afișaj</string>
     <string name="pref_graph_settings">Grafic</string>
     <string name="pref_interface_settings">Interfață</string>
     <string name="pref_tile_settings">Panouri</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Afișați baterie telefon</string>
     <string name="pref_show_rig_battery">Afișați bateria dispozitivului</string>
     <string name="pref_show_basal_rate">Afișați rata bazală</string>
-    <string name="pref_show_temp_target">Afișați ținta temporară</string>
-    <string name="pref_show_reservoir_level">Afișați nivelul rezervorului</string>
     <string name="pref_show_loop_status">Afișați starea buclei</string>
     <string name="pref_show_bg">Afișați glicemia</string>
     <string name="pref_show_bgi">Afișați BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 ore</string>
     <string name="pref_unicode_in_complications">Unicode în complicații</string>
     <string name="pref_version">Versiune:</string>
-    <string name="pref_moreWatchfaceSettings">Mai multe setări ale cadranului</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Verificați configurația cadranului, vă rugăm.</string>
     <string name="menu_tempt">Țintă temp.</string>
     <string name="menu_tempt_long">Țintă temporară</string>
     <string name="menu_wizard">Calculator</string>
@@ -212,6 +207,8 @@
     <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Presetări</string>
     <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
     <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Țintă: %1$s %2$s</string>
+    <string name="profile_picker_active" comment="Second line of a row in the profile picker: this profile is the one in use now. The phone shows ACTIVE on the same profile.">Activ</string>
+    <string name="profile_picker_returns_to" comment="Line under the profile that runs now in the profile picker, for a temporary profile switch. %1$s=name of the profile that is in force again when the switch ends. Example: Returns to Day">Revine la %1$s</string>
     <string name="tile_none">Nimic</string>
     <string name="tile_no_config">Nicio configurație disponibilă</string>
     <string name="wear_control_not_enabled">Comenzi Wear dezactivate</string>

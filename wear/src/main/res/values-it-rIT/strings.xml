@@ -13,7 +13,6 @@
     <string name="msg_warning_old">I dati di AAPS sono vecchi di %1$s ! Controlla il tuo sensore, xDrip+, NS, la configurazione di AAPS o altro!</string>
     <string name="pref_vibrate_on_bolus">Vibra durante bolo</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Schermo</string>
     <string name="pref_graph_settings">Grafico</string>
     <string name="pref_interface_settings">Interfaccia</string>
     <string name="pref_tile_settings">Tile</string>
@@ -23,14 +22,13 @@
     <string name="pref_show_iob">Mostra IOB</string>
     <string name="pref_show_detailed_iob">Mostra IOB dettagliato</string>
     <string name="pref_show_cob">Mostra COB</string>
+    <string name="pref_show_carbs">Mostra Carboidrati</string>
     <string name="pref_show_delta">Mostra delta</string>
     <string name="pref_show_detailed_delta">Mostra delta dettagliato</string>
     <string name="pref_show_avgdelta">Mostra delta medio</string>
     <string name="pref_show_phone_battery">Mostra batteria telefono</string>
     <string name="pref_show_rig_battery">Mostra batteria rig</string>
     <string name="pref_show_basal_rate">Mostra velocità basale</string>
-    <string name="pref_show_temp_target">Mostra Target Temporaneo</string>
-    <string name="pref_show_reservoir_level">Mostra Livello serbatoio</string>
     <string name="pref_show_loop_status">Mostra stato loop</string>
     <string name="pref_show_bg">Mostra BG</string>
     <string name="pref_show_bgi">Mostra BGI</string>
@@ -70,8 +68,6 @@
     <string name="duration_6_hours">6 ore</string>
     <string name="pref_unicode_in_complications">Unicode nelle complicazioni</string>
     <string name="pref_version">Versione:</string>
-    <string name="pref_moreWatchfaceSettings">Più impostazioni watchface</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Controlla configurazione watchface.</string>
     <string name="menu_tempt">TempT</string>
     <string name="menu_tempt_long">Target Temporaneo</string>
     <string name="menu_wizard">Calcolatore</string>
@@ -212,6 +208,8 @@
     <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Preimpostazioni</string>
     <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
     <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Target: %1$s %2$s</string>
+    <string name="profile_picker_active" comment="Second line of a row in the profile picker: this profile is the one in use now. The phone shows ACTIVE on the same profile.">Attivo</string>
+    <string name="profile_picker_returns_to" comment="Line under the profile that runs now in the profile picker, for a temporary profile switch. %1$s=name of the profile that is in force again when the switch ends. Example: Returns to Day">Torna a %1$s</string>
     <string name="tile_none">Nessuno</string>
     <string name="tile_no_config">Nessuna configurazione disponibile</string>
     <string name="wear_control_not_enabled">Controlli smartwatch disabilitati</string>

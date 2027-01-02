@@ -13,7 +13,6 @@
     <string name="msg_warning_old">נתוני AAPS מלפני %1$s! בדקו את החיישן, הגדרות xDrip, NS, AAPS או אחר!</string>
     <string name="pref_vibrate_on_bolus">רטט במתן בולוס</string>
     <string name="units_short">יח\'</string>
-    <string name="pref_display_settings">תצוגה</string>
     <string name="pref_graph_settings">גרף</string>
     <string name="pref_interface_settings">ממשק</string>
     <string name="pref_tile_settings">אריחים</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">הצגת סוללת הטלפון</string>
     <string name="pref_show_rig_battery">הצגת סוללת ה-Rig</string>
     <string name="pref_show_basal_rate">הצגת מינון בזאלי</string>
-    <string name="pref_show_temp_target">הצגת יעד זמני</string>
-    <string name="pref_show_reservoir_level">הצגת הכמות במכל</string>
     <string name="pref_show_loop_status">הצגת סטטוס לולאה</string>
     <string name="pref_show_bg">הצגת רמת סוכר</string>
     <string name="pref_show_bgi">הצגת השפעת רמת הסוכר (BGI)</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 שעות</string>
     <string name="pref_unicode_in_complications">יוניקוד ברכיבים</string>
     <string name="pref_version">גירסה:</string>
-    <string name="pref_moreWatchfaceSettings">עוד הגדרות פני שעון</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">עיינו בהגדרות פני השעון בבקשה.</string>
     <string name="menu_tempt">יעד זמני</string>
     <string name="menu_tempt_long">יעד זמני</string>
     <string name="menu_wizard">מחשבון</string>
@@ -202,6 +197,8 @@
     <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">הגדרות מוכנות</string>
     <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
     <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">יעד: %1$s %2$s</string>
+    <string name="profile_picker_active" comment="Second line of a row in the profile picker: this profile is the one in use now. The phone shows ACTIVE on the same profile.">פעיל</string>
+    <string name="profile_picker_returns_to" comment="Line under the profile that runs now in the profile picker, for a temporary profile switch. %1$s=name of the profile that is in force again when the switch ends. Example: Returns to Day">חוזר ל-%1$s</string>
     <string name="tile_none">ללא</string>
     <string name="tile_no_config">אין הגדרה</string>
     <string name="wear_control_not_enabled">שליטה משעון Wear אינה מאופשרת</string>

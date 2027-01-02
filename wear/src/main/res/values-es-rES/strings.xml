@@ -13,7 +13,6 @@
     <string name="msg_warning_old">¡Los datos de AAPS tienen una antigüedad de %1$s! ¡Comprueba tu sensor, xDrip+, NS, la configuración de AAPS u otros!</string>
     <string name="pref_vibrate_on_bolus">Vibrar en bolos</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Pantalla</string>
     <string name="pref_graph_settings">Gráfico</string>
     <string name="pref_interface_settings">Interfaz</string>
     <string name="pref_tile_settings">Tarjetas</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Mostrar batería del teléfono</string>
     <string name="pref_show_rig_battery">Mostrar batería del dispositivo (RileyLink o similar)</string>
     <string name="pref_show_basal_rate">Mostrar la tasa basal</string>
-    <string name="pref_show_temp_target">Mostrar objetivo temporal</string>
-    <string name="pref_show_reservoir_level">Mostrar el nivel del reservorio</string>
     <string name="pref_show_loop_status">Mostrar estado del lazo</string>
     <string name="pref_show_bg">Mostrar glucosa</string>
     <string name="pref_show_bgi">Mostrar BGI (Índice de glucosa en sangre)</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 horas</string>
     <string name="pref_unicode_in_complications">Símbolos Unicode en complicaciones</string>
     <string name="pref_version">Versión:</string>
-    <string name="pref_moreWatchfaceSettings">Más ajustes de la esfera del reloj</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Mira en la configuración de la esfera del reloj, por favor</string>
     <string name="menu_tempt">ObjetivoT</string>
     <string name="menu_tempt_long">Objetivo temporal</string>
     <string name="menu_wizard">Calculadora</string>
@@ -212,6 +207,8 @@
     <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Ajustes preestablecidos</string>
     <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
     <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Objetivo: %1$s %2$s</string>
+    <string name="profile_picker_active" comment="Second line of a row in the profile picker: this profile is the one in use now. The phone shows ACTIVE on the same profile.">Activo</string>
+    <string name="profile_picker_returns_to" comment="Line under the profile that runs now in the profile picker, for a temporary profile switch. %1$s=name of the profile that is in force again when the switch ends. Example: Returns to Day">Vuelve a %1$s</string>
     <string name="tile_none">Ninguno</string>
     <string name="tile_no_config">No hay configuración disponible</string>
     <string name="wear_control_not_enabled">Controles Wear desactivados</string>

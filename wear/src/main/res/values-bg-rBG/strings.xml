@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Данните са %1$s стари! Проверете сензора, xDrip+, NS, AAPS конфигурацията и други!</string>
     <string name="pref_vibrate_on_bolus">Вибрация при болус</string>
     <string name="units_short">Ед.</string>
-    <string name="pref_display_settings">Изглед</string>
     <string name="pref_graph_settings">Графика</string>
     <string name="pref_interface_settings">Интерфейс</string>
     <string name="pref_tile_settings">Тайлове</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Батерия на телефон</string>
     <string name="pref_show_rig_battery">Батерия на устройство</string>
     <string name="pref_show_basal_rate">Покажи базал</string>
-    <string name="pref_show_temp_target">Показвай временна цел</string>
-    <string name="pref_show_reservoir_level">Покажи ниво на инсулин</string>
     <string name="pref_show_loop_status">Статус</string>
     <string name="pref_show_bg">КЗ</string>
     <string name="pref_show_bgi">Показвай BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 часа</string>
     <string name="pref_unicode_in_complications">Unicode кодиране</string>
     <string name="pref_version">Версия:</string>
-    <string name="pref_moreWatchfaceSettings">Настройки на Watchface</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Погледнете в конфигурацията, моля.</string>
     <string name="menu_tempt">Врем цел</string>
     <string name="menu_tempt_long">Временна цел</string>
     <string name="menu_wizard">Калкулатор</string>

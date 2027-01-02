@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS-data är %1$s gammal. Kontrollera sensorn, xDrip+, NS, AAPS-inställning eller något annat!</string>
     <string name="pref_vibrate_on_bolus">Vibrera vid bolus</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Skärm</string>
     <string name="pref_graph_settings">Graf</string>
     <string name="pref_interface_settings">Gränssnitt</string>
     <string name="pref_tile_settings">Brickor</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Visa telefonens batterinivå</string>
     <string name="pref_show_rig_battery">Visa riggens batterinivå</string>
     <string name="pref_show_basal_rate">Visa basaldos</string>
-    <string name="pref_show_temp_target">Visa tillfälligt målvärde</string>
-    <string name="pref_show_reservoir_level">Visa reservoarnivå</string>
     <string name="pref_show_loop_status">Visa loopstatus</string>
     <string name="pref_show_bg">Visa BG</string>
     <string name="pref_show_bgi">Visa BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 timmar</string>
     <string name="pref_unicode_in_complications">Unicode i komplikationer</string>
     <string name="pref_version">Version:</string>
-    <string name="pref_moreWatchfaceSettings">Fler inställningar för urtavlan</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Kontrollera inställningarna för urtavlan.</string>
     <string name="menu_tempt">Tempmål</string>
     <string name="menu_tempt_long">Tillfälligt målvärde</string>
     <string name="menu_wizard">Kalkylator</string>

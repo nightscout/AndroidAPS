@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS-tiedot ovat %1$s vanhoja! Tarkista sensori, xDrip+, NS, AAPS-asetukset ja muut!</string>
     <string name="pref_vibrate_on_bolus">Värinä boluksella</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Näyttö</string>
     <string name="pref_graph_settings">Kuvaaja</string>
     <string name="pref_interface_settings">Käyttöliittymä</string>
     <string name="pref_tile_settings">Ruudut</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Näytä puhelimen akku</string>
     <string name="pref_show_rig_battery">Näytä laitteiston akku</string>
     <string name="pref_show_basal_rate">Näytä basaalitaso</string>
-    <string name="pref_show_temp_target">Näytä tilapäinen tavoite</string>
-    <string name="pref_show_reservoir_level">Näytä säiliön taso</string>
     <string name="pref_show_loop_status">Näytä loopin tila</string>
     <string name="pref_show_bg">Näytä VS</string>
     <string name="pref_show_bgi">Näytä BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 tuntia</string>
     <string name="pref_unicode_in_complications">Unicode komplikaatioissa</string>
     <string name="pref_version">Versio:</string>
-    <string name="pref_moreWatchfaceSettings">Lisää kellotaulun asetuksia</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Katso kellotaulun asetukset.</string>
     <string name="menu_tempt">TT</string>
     <string name="menu_tempt_long">Tilapäinen tavoite</string>
     <string name="menu_wizard">Laskuri</string>

@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Les dades d\'AAPS son antigues de %1$s! Comproveu el vostre sensor, xDrip+, NS, la configuració AAPS, etc!</string>
     <string name="pref_vibrate_on_bolus">Vibrar durant bolus</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Pantalla</string>
     <string name="pref_graph_settings">Gràfic</string>
     <string name="pref_interface_settings">Interfície</string>
     <string name="pref_tile_settings">Mosaics</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Mostrar bateria telèfon</string>
     <string name="pref_show_rig_battery">Mostrar bateria rig</string>
     <string name="pref_show_basal_rate">Mostrar basal</string>
-    <string name="pref_show_temp_target">Mostrar objectiu temporal</string>
-    <string name="pref_show_reservoir_level">Mostrar nivell del reservori</string>
     <string name="pref_show_loop_status">Mostrar estat llaç</string>
     <string name="pref_show_bg">Mostrar glucèmia</string>
     <string name="pref_show_bgi">Mostrar BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 hores</string>
     <string name="pref_unicode_in_complications">Unicode a complicacions</string>
     <string name="pref_version">Versió:</string>
-    <string name="pref_moreWatchfaceSettings">Altres configuracions de Watchface</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Mireu a la configuració de Watchface, si us plau.</string>
     <string name="menu_tempt">TempT</string>
     <string name="menu_tempt_long">Objectiu temporal</string>
     <string name="menu_wizard">Calculadora</string>
