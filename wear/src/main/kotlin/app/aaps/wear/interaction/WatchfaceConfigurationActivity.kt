@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceManager
+import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import app.aaps.core.interfaces.di.injectMetroMembers
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,7 +20,9 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.wear.R
 import app.aaps.wear.complications.BgGraphComplication
 import app.aaps.wear.data.ComplicationDataRepository
+import app.aaps.wear.interaction.activities.bgGraphSettingKeys
 import app.aaps.wear.preference.WearPreferenceActivity
+import app.aaps.wear.tile.BgGraphTileService
 import app.aaps.wear.watchfaces.utils.WatchfaceViewAdapter.Companion.SelectedWatchFace
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
@@ -53,7 +56,7 @@ class WatchfaceConfigurationActivity : WearPreferenceActivity(), SharedPreferenc
 
         preferenceFile = requestedWatchFace
             ?.let { WatchFaceCatalog.preferenceXmlFor(it) }
-            ?: intent.getIntExtra(getString(R.string.key_preference_id), R.xml.display_preferences)
+            ?: intent.getIntExtra(getString(R.string.key_preference_id), R.xml.graph_preferences)
 
         super.onCreate(savedInstanceState)
 
@@ -96,12 +99,17 @@ class WatchfaceConfigurationActivity : WearPreferenceActivity(), SharedPreferenc
     }
 
     override fun onSharedPreferenceChanged(sp: SharedPreferences, key: String?) {
-        if (key == getString(R.string.key_complication_bg_graph_hours)) {
+        // A switch of the Graph settings changes the BG graph of the complication and of the tile
+        val graphSwitchChanged = bgGraphSettingKeys.any { key == getString(it) }
+        if (key == getString(R.string.key_complication_bg_graph_hours) || graphSwitchChanged) {
             // Re-render the graph complication immediately instead of waiting for the next BG/poll
             ComplicationDataSourceUpdateRequester
                 .create(this, ComponentName(this, BgGraphComplication::class.java))
                 .requestUpdateAll()
         }
+        // The tile draws its picture again itself while its service lives. This request starts the
+        // service when it does not, and a new service draws with the settings of that moment.
+        if (graphSwitchChanged) TileService.getUpdater(applicationContext).requestUpdate(BgGraphTileService::class.java)
         if (key == getString(R.string.key_heart_rate_sampling) && sp.getBoolean(key, false))
             requestBodySensorPermission()
         if (key == getString(R.string.key_steps_sampling)) {

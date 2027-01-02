@@ -1,5 +1,6 @@
 package app.aaps.wear.tile
 
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.ui.geometry.Size
@@ -10,6 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
+import androidx.preference.PreferenceManager
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.DimensionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
@@ -29,6 +31,8 @@ import app.aaps.wear.data.ComplicationDataRepository
 import app.aaps.wear.interaction.activities.BgGraphActivity
 import app.aaps.wear.interaction.activities.LoopStatusActivity
 import app.aaps.wear.interaction.activities.formatTtDuration
+import app.aaps.wear.interaction.activities.bgGraphSettingKeys
+import app.aaps.wear.interaction.activities.bgGraphSettings
 import app.aaps.wear.interaction.activities.renderBgGraph
 import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.interaction.utils.DisplayFormat
@@ -69,9 +73,19 @@ class BgGraphTileService : TileService() {
     private val cachedBytes = AtomicReference<ByteArray?>(null)
     private val initialRender = CompletableDeferred<ByteArray>()
 
+    // A setting that the picture is made from changed while this service lives: the time range of the
+    // tile, or a switch of the graph settings. The picture is made when data comes, so without this the
+    // old picture stays until the phone sends again. Kept in a field: the preferences hold a listener
+    // only by a weak reference.
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == TIME_RANGE_KEY || bgGraphSettingKeys.any { key == getString(it) })
+            serviceScope.launch { showNewPicture(complicationDataRepository.complicationData.first()) }
+    }
+
     override fun onCreate() {
         injectMetroMembers(this)
         super.onCreate()
+        PreferenceManager.getDefaultSharedPreferences(this).registerOnSharedPreferenceChangeListener(settingsListener)
 
         // Render current data immediately so onResourcesRequest finds a warm cache
         serviceScope.launch {
@@ -87,21 +101,25 @@ class BgGraphTileService : TileService() {
         serviceScope.launch {
             complicationDataRepository.complicationData
                 .drop(1)
-                .collect { data ->
-                    renderAndCache(data)
-                    resourceVersion.set(System.currentTimeMillis())
-                    // The app's context, not this service: the updater binds to the system with the context
-                    // it gets. Bound through the service, the binding went when the system ended the service
-                    // just after the request. The updater then unbound a binding that was gone, and the
-                    // "Service not registered" it threw ended the whole wear app.
-                    getUpdater(applicationContext)
-                        .requestUpdate(BgGraphTileService::class.java)
-                }
+                .collect { data -> showNewPicture(data) }
         }
+    }
+
+    /** Makes the picture again from [data] and the settings of this moment, and asks the system to show it. */
+    private fun showNewPicture(data: ComplicationData) {
+        renderAndCache(data)
+        resourceVersion.set(System.currentTimeMillis())
+        // The app's context, not this service: the updater binds to the system with the context
+        // it gets. Bound through the service, the binding went when the system ended the service
+        // just after the request. The updater then unbound a binding that was gone, and the
+        // "Service not registered" it threw ended the whole wear app.
+        getUpdater(applicationContext)
+            .requestUpdate(BgGraphTileService::class.java)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
         serviceJob.cancel()
     }
 
@@ -221,7 +239,10 @@ class BgGraphTileService : TileService() {
                 canvas = composeCanvas,
                 size = Size(widthPx.toFloat(), graphHeightPx.toFloat())
             ) {
-                renderBgGraph(data, sp.getString("tile_bg_graph_hours", "3").toIntOrNull() ?: 3, minutesText = { getString(R.string.action_minutes_format, it) })
+                renderBgGraph(
+                    data, sp.getString(TIME_RANGE_KEY, "3").toIntOrNull() ?: 3, minutesText = { getString(R.string.action_minutes_format, it) },
+                    settings = bgGraphSettings(sp)
+                )
             }
         }
 
@@ -363,5 +384,8 @@ class BgGraphTileService : TileService() {
 
     companion object {
         private const val IMAGE_ID = "bg_graph"
+
+        /** The key of the tile's time range, set on the tile's settings screen. */
+        private const val TIME_RANGE_KEY = "tile_bg_graph_hours"
     }
 }

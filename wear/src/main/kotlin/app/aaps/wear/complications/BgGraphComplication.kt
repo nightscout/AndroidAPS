@@ -20,6 +20,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
+import app.aaps.wear.interaction.activities.bgGraphSettings
 import app.aaps.wear.interaction.activities.renderBgGraph
 import dev.zacsweers.metro.Inject
 import kotlin.math.sin
@@ -90,7 +91,10 @@ class BgGraphComplication : ModernBaseComplicationProviderService() {
             canvas = ComposeCanvas(Canvas(bitmap)),
             size = Size(widthPx.toFloat(), heightPx.toFloat())
         ) {
-            renderBgGraph(data, historyHours, showNowLabel = false, minutesText = { getString(R.string.action_minutes_format, it) })
+            renderBgGraph(
+                data, historyHours, showNowLabel = false, minutesText = { getString(R.string.action_minutes_format, it) },
+                settings = bgGraphSettings(sp)
+            )
         }
         return bitmap
     }
