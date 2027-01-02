@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS 数据为 %1$s之前! 请检查传感器， xDrip+， NS， AAPS 配置或其他!</string>
     <string name="pref_vibrate_on_bolus">大剂量时震动</string>
     <string name="units_short">单位</string>
-    <string name="pref_display_settings">显示</string>
     <string name="pref_graph_settings">图表</string>
     <string name="pref_interface_settings">界面</string>
     <string name="pref_tile_settings">卡片</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">显示手机电量</string>
     <string name="pref_show_rig_battery">显示 Rig 电池</string>
     <string name="pref_show_basal_rate">显示基础率</string>
-    <string name="pref_show_temp_target">显示临时目标</string>
-    <string name="pref_show_reservoir_level">显示储药器量</string>
     <string name="pref_show_loop_status">显示闭环状态</string>
     <string name="pref_show_bg">显示血糖线</string>
     <string name="pref_show_bgi">显示BGI（血糖影响）</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 小时</string>
     <string name="pref_unicode_in_complications">小工具中的 Unicode</string>
     <string name="pref_version">版本</string>
-    <string name="pref_moreWatchfaceSettings">更多手表表盘设置</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">请查看手表表盘配置。</string>
     <string name="menu_tempt">临时目标</string>
     <string name="menu_tempt_long">临时目标</string>
     <string name="menu_wizard">计算器</string>
