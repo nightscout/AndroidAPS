@@ -15,9 +15,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
+import app.aaps.core.interfaces.download.VerifiedFileDownloader
+import app.aaps.core.interfaces.download.VerifiedFileResult
+import app.aaps.core.interfaces.download.VerifiedFileSource
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.ui.CoreUiStringsValues
+import app.aaps.plugins.dexcomg7.DexcomG7CertsLoader
 import app.aaps.plugins.dexcomg7.DexcomG7Host
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import app.aaps.plugins.dexcomg7.DexcomG7StringIds
@@ -43,10 +47,9 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7ScanListener
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
-import java.io.ByteArrayOutputStream
+import app.aaps.shared.tests.AAPSLoggerTest
 import java.time.Duration
-import java.util.Base64
-import java.util.zip.DeflaterOutputStream
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -85,6 +88,7 @@ class DexcomG7StartWizardTest {
     private val presoak = RecordingDriver()
     private val configBuilder = mock<ConfigBuilder>()
     private val plugin = mock<DexcomG7Plugin>()
+    private val downloader = FakeDownloader()
     private var presoakTabShown = false
 
     private lateinit var host: FakeHost
@@ -131,7 +135,7 @@ class DexcomG7StartWizardTest {
         TextRefIdRegistry.register("dexcomG7") { name -> DexcomG7StringIds.idOf(name) }
         this.host = host
         whenever(plugin.beginStaging(any())).thenReturn(true)
-        viewModel = DexcomG7StartViewModel(plugin, host, configBuilder)
+        viewModel = DexcomG7StartViewModel(plugin, host, configBuilder, DexcomG7CertsLoader(host, downloader, AAPSLoggerTest()))
         open(viewModel)
         compose.setContent {
             DexcomG7StartWizard(
@@ -199,39 +203,61 @@ class DexcomG7StartWizardTest {
         assertEquals(Step.CODE, step)
     }
 
-    /** Without the certificates the sensor stops in the middle of the pairing, so it is said before. */
+    /** Without the certificates the sensor stops in the middle of the pairing, so they are downloaded before. */
     @Test
-    fun `without the pairing certificates the wizard goes no further`() {
+    fun `missing certificates are downloaded and the wizard goes on`() {
+        val answer = CompletableDeferred<VerifiedFileResult>()
+        downloader.answer = { answer.await() }
         open(FakeHost(certs = null))
         chooseMain()
         assertEquals(Step.PREPARE, step)
-        compose.onNodeWithText(text("dexcom_g7_certs_missing_message")).assertExists()
-        // No camera, no button that does nothing.
-        compose.onNodeWithText(text("dexcom_g7_certs_scan")).assertDoesNotExist()
+        compose.onNodeWithText(text("dexcom_g7_certs_downloading")).assertExists()
         compose.onNodeWithText(coreText("next")).assertIsNotEnabled()
-        viewModel.next()
-        assertEquals(Step.PREPARE, step)
-    }
+        viewModel.recheck()
+        assertEquals("one download at a time", 1, downloader.downloads)
 
-    @Test
-    fun `a scanned certificate code is stored and the wizard goes on`() {
-        open(FakeHost(certs = null), ImmediateApplicatorScanner(certificateCode()))
-        chooseMain()
-        tap(text("dexcom_g7_certs_scan"))
+        answer.complete(VerifiedFileResult.Ready(certificateFile()))
+        compose.waitForIdle()
         assertEquals(MADE_UP_CERTS, host.certsStore.load())
-        compose.onNodeWithText(text("dexcom_g7_certs_missing_message")).assertDoesNotExist()
+        compose.onNodeWithText(text("dexcom_g7_certs_downloading")).assertDoesNotExist()
         press(coreText("next"))
         assertEquals(Step.CODE, step)
     }
 
-    /** The code on the applicator is the one a user has at hand. It must not count as certificates. */
     @Test
-    fun `an applicator code is not taken as a certificate code`() {
-        open(FakeHost(certs = null), ImmediateApplicatorScanner("1234"))
+    fun `a download that fails says so and can be tried again`() {
+        open(FakeHost(certs = null))
         chooseMain()
-        tap(text("dexcom_g7_certs_scan"))
+        compose.onNodeWithText(text("dexcom_g7_certs_download_failed")).assertExists()
+        compose.onNodeWithText(coreText("next")).assertIsNotEnabled()
+        viewModel.next()
+        compose.waitForIdle()
+        assertEquals(Step.PREPARE, step)
         assertNull(host.certsStore.load())
-        compose.onNodeWithText(text("dexcom_g7_certs_scan_hint")).assertIsDisplayed()
+
+        downloader.answer = { VerifiedFileResult.Ready(certificateFile()) }
+        tap(coreText("retry"))
+        assertEquals(MADE_UP_CERTS, host.certsStore.load())
+        press(coreText("next"))
+        assertEquals(Step.CODE, step)
+    }
+
+    /** The hash is checked by the downloader. This is a file that this release cannot read. */
+    @Test
+    fun `a file without certificates is not stored`() {
+        downloader.answer = { VerifiedFileResult.Ready("{}".encodeToByteArray()) }
+        open(FakeHost(certs = null))
+        chooseMain()
+        compose.onNodeWithText(text("dexcom_g7_certs_download_failed")).assertExists()
+        assertNull(host.certsStore.load())
+    }
+
+    @Test
+    fun `certificates that are here already are not downloaded`() {
+        open(FakeHost().apply { bluetooth = false })
+        chooseMain()
+        assertEquals(Step.PREPARE, step)
+        assertEquals(0, downloader.downloads)
     }
 
     @Test
@@ -640,6 +666,20 @@ class DexcomG7StartWizardTest {
     }
 
     @Test
+    fun `a new code for a known sensor waits for the certificates`() {
+        val answer = CompletableDeferred<VerifiedFileResult>()
+        downloader.answer = { answer.await() }
+        open(FakeHost(certs = null).withMain()) { openForNewCode(SensorSlot.PRODUCTION) }
+        assertEquals(Step.PREPARE, step)
+
+        answer.complete(VerifiedFileResult.Ready(certificateFile()))
+        compose.waitForIdle()
+        press(coreText("next"))
+        assertEquals(Step.CODE, step)
+        compose.onNodeWithText(text("dexcom_g7_start_code_for", MAIN_NAME)).assertIsDisplayed()
+    }
+
+    @Test
     fun `what is said while it connects`() {
         fun of(state: G7WarmupState, up: Boolean = false, off: Boolean = false) = DexcomG7StartViewModel.connectionOf(state, up, off)
         val connecting = G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
@@ -781,12 +821,22 @@ class DexcomG7StartWizardTest {
 
         val MADE_UP_CERTS: G7PairingCerts = requireNotNull(G7PairingCerts.of(part(494), part(465), part(138)))
 
-        /** [MADE_UP_CERTS] as a QR code of xDrip+ has them. */
-        fun certificateCode(): String {
-            val json = listOf("keks_p1" to MADE_UP_CERTS.partA, "keks_p2" to MADE_UP_CERTS.partB, "keks_p3" to MADE_UP_CERTS.partC)
-                .joinToString(prefix = "{", postfix = "}") { (name, value) -> "\"$name\":\"${value.toHexString()}\"" }
-            val packed = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(json.encodeToByteArray()) } }
-            return "xdpref:" + Base64.getEncoder().encodeToString(packed.toByteArray())
+        /** [MADE_UP_CERTS] in the file that is downloaded. */
+        fun certificateFile(): ByteArray = with(MADE_UP_CERTS) {
+            """{"format":2,"curve":"P-256","identities":[{"label":"prod","certificateAHex":"${partA.toHexString()}",""" +
+                """"certificateBHex":"${partB.toHexString()}","privateKeyPkcs8Hex":"${partC.toHexString()}"}]}"""
+        }.encodeToByteArray()
+    }
+
+    /** No internet, unless a test gives another [answer]. */
+    private class FakeDownloader : VerifiedFileDownloader {
+
+        var downloads = 0
+        var answer: suspend () -> VerifiedFileResult = { VerifiedFileResult.Failed(emptyList()) }
+
+        override suspend fun download(source: VerifiedFileSource): VerifiedFileResult {
+            downloads++
+            return answer()
         }
     }
 

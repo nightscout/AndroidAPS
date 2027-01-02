@@ -47,6 +47,7 @@ import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
+import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateTx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
@@ -68,15 +69,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The name of this source in the user log. */
 internal val DexcomG7LogSource = DriverLogSource("DexcomG7")
@@ -109,6 +113,7 @@ class DexcomG7Plugin(
     private val activePlugin: ActivePlugin,
     private val rxBus: RxBus,
     private val alertRaiser: DexcomG7AlertRaiser,
+    private val certsLoader: DexcomG7CertsLoader,
 ) : AbstractBgSourcePlugin(
     pluginDescription = PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -297,6 +302,7 @@ class DexcomG7Plugin(
             pairingCerts = { host.pairingCertsStore().load() },
             wearPluginEnabled = ::wearPluginEnabled,
             onWatchReadings = ::onWatchReadings,
+            onCertificatesMissing = ::getCertificates,
         )
     }
 
@@ -498,6 +504,7 @@ class DexcomG7Plugin(
 
         override fun onError(message: String, fatal: Boolean) {
             aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_STAGING: error fatal=$fatal $message")
+            getCertificatesIfMissing(message)
         }
     }
 
@@ -619,6 +626,64 @@ class DexcomG7Plugin(
         }
         watchStagingClock()
         ioScope()?.let { watchHandover.start(it) }
+        // Before a sensor asks for them: a running sensor can ask to be paired again at any time.
+        getCertificates()
+    }
+
+    /** The download of the certificates, with its waits. Guarded by [certsJobLock]: both drivers can ask for it. */
+    private var certsJob: Job? = null
+    private val certsJobLock = AapsLock()
+
+    /**
+     * Gets the certificates if those of this release are not here, and tries again until it works. A try that waits is
+     * replaced by one that starts now.
+     *
+     * A sensor that stopped because there were none is connected again when they are here, see [connectStoppedSensors].
+     */
+    private fun getCertificates() = certsJobLock.withLock {
+        // First: a stopped plugin keeps the job, so that [onStop] can wait for its end.
+        val scope = ioScope() ?: return@withLock
+        certsJob?.cancel()
+        certsJob = scope.launch {
+            while (true) {
+                val before = certsLoader.stored.value
+                if (certsLoader.load()) break
+                // The start wizard can store them too. Then go on at once.
+                withTimeoutOrNull(CERTS_RETRY_MS) { certsLoader.stored.first { it != before } }
+            }
+            watchHandover.refresh("certificates")
+            connectStoppedSensors()
+        }
+    }
+
+    /**
+     * Connects each sensor again that stopped because the certificates were not here. Any other sensor is left alone.
+     *
+     * A session that has just stopped is let go a moment later, and until then it cannot start again. So this tries a
+     * few times. After that the reconnect watchdog does it.
+     */
+    private suspend fun connectStoppedSensors() {
+        repeat(CERTS_CONNECT_TRIES) {
+            val stoppedDrivers = listOfNotNull(host.existingProductionDriver(), host.existingStagingDriver().takeIf { stagingPresent })
+                .filter { it.stoppedWithoutCertificates() }
+            // Not `all`: each of them must be asked.
+            if (stoppedDrivers.count { !it.resumeStoredSession() } == 0) return
+            delay(CERTS_CONNECT_WAIT_MS)
+        }
+    }
+
+    private fun G7CgmDriver.stoppedWithoutCertificates(): Boolean =
+        !isSessionUp() && warmupState().message?.startsWith(G7PairingCerts.MESSAGE_MISSING) == true
+
+    /**
+     * A new session would end at the same question of the sensor. It would also end the "sensor failed" alert and raise it
+     * again, so the alarm would ring every few minutes. The watchdogs try the download instead.
+     */
+    private fun G7CgmDriver.waitsForCertificates(): Boolean = stoppedWithoutCertificates() && !certsLoader.isLoaded()
+
+    /** A sensor asks for the certificates and they are not here: do not wait for the next try. */
+    private fun getCertificatesIfMissing(message: String) {
+        if (message.startsWith(G7PairingCerts.MESSAGE_MISSING)) getCertificates()
     }
 
     override suspend fun onStop() {
@@ -632,6 +697,11 @@ class DexcomG7Plugin(
         workScopeLock.withLock { stopped = true }
         // Each step on its own: a driver that throws must not skip the steps after it. The work
         // cancel and the session service stop must always run.
+        // The download of the certificates first, and wait for its end. It must not connect a sensor after the drivers below are shut down, and not give the
+        // sensor to the watch again after the watch has let it go.
+        certsJobLock.withLock { certsJob.also { certsJob = null } }?.let { job ->
+            withContext(NonCancellable) { job.cancelAndJoin() }
+        }
         // Before the drivers go: the watch lets the sensor go too.
         stopStep("watch handover stop") { watchHandover.stop() }
         stopStep("watchdog cancel") { cancelReconnectWatchdog() }
@@ -1068,6 +1138,10 @@ class DexcomG7Plugin(
             while (true) {
                 delay(reconnectWatchdogMs)
                 if (driver.isSessionUp()) return@launch
+                if (driver.waitsForCertificates()) {
+                    getCertificates()
+                    continue
+                }
                 val real = driver
                 aapsLogger.info(
                     LTag.BGSOURCE,
@@ -1098,6 +1172,10 @@ class DexcomG7Plugin(
                 delay(reconnectWatchdogMs)
                 if (stagingDriver.isSessionUp()) return@launch
                 if (!stagingStore.loadSlotPresent()) return@launch
+                if (stagingDriver.waitsForCertificates()) {
+                    getCertificates()
+                    continue
+                }
                 aapsLogger.info(
                     LTag.BGSOURCE,
                     "DEXCOM_G7_STAGING: session still down after ${reconnectWatchdogMs / 60_000} min, asking again",
@@ -1196,6 +1274,7 @@ class DexcomG7Plugin(
 
     override fun onError(message: String, fatal: Boolean) {
         aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_ERROR: fatal=$fatal $message")
+        getCertificatesIfMissing(message)
     }
 
     // ---------------- Dual-sensor (staging / pre-soak) ----------------
@@ -1878,6 +1957,13 @@ class DexcomG7Plugin(
 
         /** How often [feed] is checked while the plugin runs, and the alerts with it. */
         private const val FEED_CHECK_MS = 60_000L
+
+        /** How long to wait after a download of the certificates that did not work. */
+        private const val CERTS_RETRY_MS = 60 * 60_000L
+
+        /** How often, and with what wait, a sensor that stopped without the certificates is asked to connect again. */
+        private const val CERTS_CONNECT_TRIES = 5
+        private const val CERTS_CONNECT_WAIT_MS = 1_000L
 
         /**
          * How far before the driver's own session start a therapy event may sit and still count as

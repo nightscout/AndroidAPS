@@ -16,7 +16,7 @@ import platform.AVFoundation.AVMetadataObjectTypeQRCode
 internal actual fun g7ApplicatorScanner(): G7ApplicatorScanner? =
     if (AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) != null) IosApplicatorScanner else null
 
-/** The applicator scanner on iOS: the system reads the Data Matrix of the applicator and the QR code with the certificates. */
+/** The applicator scanner on iOS: the system reads the Data Matrix of the applicator, also when it was printed again as a QR code. */
 private object IosApplicatorScanner : G7ApplicatorScanner {
 
     /** The Data Matrix is about 9 mm wide, too small to read from the distance at which the lens is sharp. */

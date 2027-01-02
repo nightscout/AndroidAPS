@@ -124,7 +124,7 @@ class G7BleSessionFailureRetryTest {
         assertEquals(listOf("G7_GATT: write Auth status=257"), errors)
     }
 
-    /** A new attempt would end at the same question of the sensor, so only the user can help. */
+    /** A new attempt would end at the same question of the sensor. The saved key was not the problem, so it stays. */
     @Test
     fun `a session without the pairing certificates stops and says why`() {
         val gatt = FakeG7Gatt()
@@ -132,11 +132,12 @@ class G7BleSessionFailureRetryTest {
         val auth = object : G7SessionAuth {
             override fun authenticate(pairingCode: String, savedSharedKey: ByteArray?): AuthResult {
                 asked++
-                return AuthResult(ok = false, message = "${G7PairingCerts.MESSAGE_MISSING}: test", invalidateSharedKey = true, certsMissing = true)
+                return AuthResult(ok = false, message = "${G7PairingCerts.MESSAGE_MISSING}: test", certsMissing = true)
             }
         }
         val errors = mutableListOf<Pair<String, Boolean>>()
         val states = mutableListOf<G7WarmupState>()
+        var keyCleared = false
         val session = G7BleSessionSkeleton(
             gatt = gatt,
             auth = auth,
@@ -145,12 +146,14 @@ class G7BleSessionFailureRetryTest {
             requestNewSensorStart = false,
             onWarmup = { states += it },
             onError = { message, fatal -> errors += message to fatal },
+            onAuthInvalidate = { keyCleared = true },
             beforeConnect = { _, _, _ -> G7ConnectPrep(advFresh = true) },
             postCycleAdvGuardMs = 1L,
         )
 
         session.startWithPairingCode(sensor, "1234")
 
+        assertFalse(keyCleared)
         assertEquals(1, asked)
         assertEquals(1, gatt.connects)
         assertFalse(gatt.connected)

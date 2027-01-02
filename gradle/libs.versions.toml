@@ -163,6 +163,9 @@ io-ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-co
 io-ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
 io-ktor-client-darwin = { group = "io.ktor", name = "ktor-client-darwin", version.ref = "ktor" }
 io-ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
+# XZ for Java: unpacks the .xz files that VerifiedFileDownloader downloads. License: 0BSD,
+# plain Java, so the same on Android and the desktop. iOS uses Foundation's LZMA.
+org-tukaani-xz = { group = "org.tukaani", name = "xz", version = "1.13" }
 
 org-apache-commons-lang3 = { group = "org.apache.commons", name = "commons-lang3", version = "3.22.0" }
 org-mozilla-rhino = { group = "org.mozilla", name = "rhino", version = "1.9.3" }

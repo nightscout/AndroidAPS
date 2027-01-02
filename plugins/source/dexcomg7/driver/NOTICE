@@ -59,7 +59,6 @@ Ported into original Kotlin (wire format / algorithm identical, text rewritten):
                                              ← BackFillTxMessage2 / BackFillControlRx / BackFillStream
   session/G7BackfillSession.kt          ← Ob1G5StateMachine.backFillIfNeeded / monitorBackFill
   session/G7SessionStart.kt             ← TxIdHelper.isValidShortPairingCode
-  pairing/G7PairingCertsQr.kt           ← DisplayQRCode / QRcodeUtils (read side of the xdp2: and xdpref: formats)
   session/G7SessionAuthKeks.kt          ← Ob1 setPersistence(8..10) for the certificate parts
 
 Layout taken from the Dexcom G7 driver of AndroidAPS PR 5397 (same project,

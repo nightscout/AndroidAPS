@@ -58,8 +58,6 @@ import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel.Need
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel.State
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel.Step
-import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
-import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsQr
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 
 /**
@@ -96,11 +94,11 @@ internal fun DexcomG7StartWizard(
     ) { step, onCancel ->
         when (step) {
             Step.SENSOR  -> SensorStep(state, onChoose = viewModel::choose, onCancel = onCancel)
-            Step.PREPARE -> PrepareStep(state, viewModel, applicatorScanner, requestPermission)
+            Step.PREPARE -> PrepareStep(state, viewModel, requestPermission)
             Step.CODE    -> CodeStep(state, viewModel, applicatorScanner)
             Step.FIND    -> FindStep(state, onPick = viewModel::pick, onBack = viewModel::back)
             Step.CHECK   -> CheckStep(state, onConnect = viewModel::connect, onBack = viewModel::back)
-            Step.CONNECT -> ConnectStep(state, viewModel, applicatorScanner)
+            Step.CONNECT -> ConnectStep(state, viewModel)
         }
     }
 
@@ -161,7 +159,6 @@ private fun ChoiceCard(title: String, text: String, note: String?, enabled: Bool
 private fun PrepareStep(
     state: State,
     viewModel: DexcomG7StartViewModel,
-    applicatorScanner: G7ApplicatorScanner?,
     requestPermission: () -> Unit,
 ) {
     // The system asks on screens of its own, and the user can also have been in the phone's settings.
@@ -194,10 +191,11 @@ private fun PrepareStep(
         }
         Requirement(
             title = stringResource(DexcomG7Strings.dexcom_g7_help_certs),
-            problem = stringResource(DexcomG7Strings.dexcom_g7_certs_missing_message),
+            problem = stringResource(if (state.certsFailed) DexcomG7Strings.dexcom_g7_certs_download_failed else DexcomG7Strings.dexcom_g7_certs_downloading),
             missing = Need.CERTIFICATES in state.missing,
         ) {
-            applicatorScanner?.let { CertsScanButton(scanner = it, onScanned = viewModel::storeCertificates) }
+            if (state.certsFailed) Button(onClick = viewModel::downloadCertificates) { Text(stringResource(CoreUiStrings.retry)) }
+            else CircularProgressIndicator(modifier = Modifier.size(AapsSpacing.xxLarge))
         }
         if (state.competingApps.isNotEmpty()) {
             CgmCard(tone = CgmCardTone.Warning) {
@@ -436,7 +434,7 @@ private fun Fact(label: String, value: String) {
 
 /** The driver works on its own now. The step closes by itself as soon as the sensor has answered. */
 @Composable
-private fun ConnectStep(state: State, viewModel: DexcomG7StartViewModel, applicatorScanner: G7ApplicatorScanner?) {
+private fun ConnectStep(state: State, viewModel: DexcomG7StartViewModel) {
     val connection = state.connection
     // Android can ask to pair now. With the screen off the question is only a notification that is easy to miss.
     if (connection?.problem != true) KeepScreenOnEffect()
@@ -453,11 +451,7 @@ private fun ConnectStep(state: State, viewModel: DexcomG7StartViewModel, applica
         when {
             connection == null   -> Busy(stringResource(DexcomG7Strings.dexcom_g7_state_connecting))
 
-            connection.problem   -> {
-                Problem(stringResource(connection.text))
-                // The sensor does not say whether it was the code or the certificates, and newer ones can be the cure.
-                if (connection.stopped) applicatorScanner?.let { CertsScanButton(scanner = it, onScanned = viewModel::storeCertificates, filled = false) }
-            }
+            connection.problem   -> Problem(stringResource(connection.text))
 
             else                 -> {
                 Busy(stringResource(connection.text))
@@ -488,37 +482,13 @@ private fun SlotConflictDialog(onShowPresoak: () -> Unit, onCancelPresoak: () ->
     )
 }
 
-/** Opens the camera for the QR code with the pairing certificates, and takes no other code. */
 @Composable
-private fun CertsScanButton(scanner: G7ApplicatorScanner, onScanned: (G7PairingCerts) -> Unit, filled: Boolean = true) {
-    var scanning by remember { mutableStateOf(false) }
-    ScanButton(stringResource(DexcomG7Strings.dexcom_g7_certs_scan), filled = filled) { scanning = true }
-    if (scanning) {
-        G7ApplicatorScanDialog(
-            scanner = scanner,
-            hint = stringResource(DexcomG7Strings.dexcom_g7_certs_scan_hint),
-            onScanned = { code ->
-                val certs = G7PairingCertsQr.parse(code)
-                if (certs != null) {
-                    scanning = false
-                    onScanned(certs)
-                }
-                certs != null
-            },
-            onDismiss = { scanning = false },
-        )
-    }
-}
-
-@Composable
-private fun ScanButton(text: String, filled: Boolean = true, onClick: () -> Unit) {
-    val content: @Composable () -> Unit = {
+private fun ScanButton(text: String, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(text)
     }
-    if (filled) Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
-    else OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
 }
 
 @Composable

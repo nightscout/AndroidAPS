@@ -16,7 +16,7 @@ import jamorham.keks.crypto.KeksSecurityException
  *
  * Provenance: NightscoutFoundation/xDrip libkeks at the pin in plugins/source/dexcomg7/libkeks/NOTICE (GPL-3.0) via `:plugins:source:dexcomg7:libkeks`.
  * Pump loop mirrors Ob1 `Ob1G5StateMachine.doNext` + Juggluco reconnect short-auth:
- * - Install the user's certificate parts ([G7PairingCerts]) + optional saved shared key (persistence channel 2)
+ * - Install the certificate parts ([G7PairingCerts]) + optional saved shared key (persistence channel 2)
  * - When bonded + saved key, libkeks skips Round1–3 (`aNext` → RequestAuth)
  * - Bond via [G7GattClient.bond] (the login notifications are off while the phone bonds)
  * - Success only when Ob1 would enter GET_DATA (`aNext` length==1)
@@ -53,7 +53,7 @@ class G7SessionAuthKeks(
      * it is, byte for byte; only direct-to-watch asks for [G7DisplaySlot.WATCH].
      */
     private val displaySlot: G7DisplaySlot = G7DisplaySlot.PHONE,
-    /** Read on every attempt, so parts that the user brings in later are used by the next one. */
+    /** Read on every attempt, so parts that are downloaded later are used by the next one. */
     private val pairingCerts: () -> G7PairingCerts?,
 ) : G7SessionAuth {
 
@@ -138,8 +138,9 @@ class G7SessionAuthKeks(
                     refusedSavedKey = usedShortAuthPreload,
                 )
             } catch (ipe: KeksInvalidParameterException) {
-                // "Missing QR code": the sensor accepted our code, has no bond with this phone, and the
-                // certificate parts are not there.
+                // "Missing QR code": the sensor accepted our code or our saved key, has no bond with this phone,
+                // and the certificate parts are not there. The saved key is good, so it stays: with it the
+                // session can start again as soon as the parts are here.
                 val certsMissing = ipe.message?.contains("Missing QR", ignoreCase = true) == true
                 return AuthResult(
                     ok = false,
@@ -148,7 +149,6 @@ class G7SessionAuthKeks(
                     } else {
                         "G7_AUTH: ${ipe.message}"
                     },
-                    invalidateSharedKey = certsMissing,
                     certsMissing = certsMissing,
                 )
             } catch (aioobe: KeksArrayIndexOutOfBoundsException) {
@@ -204,7 +204,7 @@ class G7SessionAuthKeks(
     }
 
     /**
-     * Gives the library the user's certificate parts, when there are some (Ob1 does the same with its
+     * Gives the library the certificate parts, when they are here (Ob1 does the same with its
      * settings `keks_p1` to `keks_p3`).
      *
      * Without them the key exchange still runs. A sensor that has a bond with this phone never asks

@@ -38,8 +38,8 @@ data class AuthResult(
     /** The refused attempt used a saved shared key (short auth), not the full pairing with the code. */
     val refusedSavedKey: Boolean = false,
     /**
-     * The sensor accepted the code and now wants the certificate parts, and the app has none. Trying
-     * again cannot help: the user has to bring them in first.
+     * The sensor accepted the code or the saved key and now wants the certificate parts, and the app has
+     * none. Trying again cannot help before they are downloaded. The saved key stays good.
      */
     val certsMissing: Boolean = false,
 ) {

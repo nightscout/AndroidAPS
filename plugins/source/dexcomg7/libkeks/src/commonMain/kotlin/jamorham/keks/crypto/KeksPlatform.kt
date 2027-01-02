@@ -75,8 +75,8 @@ expect class KeksSecurityException(message: String) : RuntimeException
  * The exception the handshake raises when the certificate material is missing or wrong.
  *
  * On Android this really is `java.security.InvalidParameterException`, for the same reason: the
- * ONE+ driver catches that type by name, and reads "Missing QR" out of its message to decide
- * whether to throw the stored shared key away.
+ * ONE+ driver catches that type by name, and reads "Missing QR" out of its message to see that
+ * the certificates are not there.
  */
 expect class KeksInvalidParameterException(message: String) : IllegalArgumentException
 

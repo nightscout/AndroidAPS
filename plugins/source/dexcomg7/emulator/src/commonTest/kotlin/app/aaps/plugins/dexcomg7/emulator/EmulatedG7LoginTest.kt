@@ -98,6 +98,24 @@ class EmulatedG7LoginTest {
         assertFalse(sensor.paired)
     }
 
+    /** Issue 5958: the sensor took the key and said "not bonded", and the phone had no certificates. */
+    @Test
+    fun `a running sensor that wants a new bond keeps its key until the certificates are here`() {
+        val key = login().sharedKey
+        assertTrue(client.removeBond())
+        nextReading()
+
+        val stopped = login(key, certs = null)
+        assertTrue(stopped.certsMissing)
+        assertFalse(stopped.invalidateSharedKey)
+        assertFalse(stopped.refusedBySensor)
+        nextReading()
+
+        assertTrue(login(key).ok)
+        assertTrue(client.isBonded())
+        assertNotNull(client.glucose())
+    }
+
     @Test
     fun `a wrong code is refused and the sensor can be paired after it`() {
         val refused = login(code = "1234")

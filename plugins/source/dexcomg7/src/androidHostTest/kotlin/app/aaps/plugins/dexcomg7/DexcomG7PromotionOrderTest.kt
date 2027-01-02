@@ -89,7 +89,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
             .thenReturn(PersistenceLayer.TransactionResult())
         plugin = DexcomG7Plugin(
             rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, { EmulatedBleCentral() }) { error("the log is not read here") }, persistenceLayer,
-            activePlugin, rxBus, alertRaiser,
+            activePlugin, rxBus, alertRaiser, mock<DexcomG7CertsLoader>(),
         )
     }
 
