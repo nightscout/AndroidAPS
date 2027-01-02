@@ -13,7 +13,6 @@
     <string name="msg_warning_old">¡Los datos de AAPS tienen una antigüedad de %1$s! ¡Comprueba tu sensor, xDrip+, NS, la configuración de AAPS u otros!</string>
     <string name="pref_vibrate_on_bolus">Vibrar en bolos</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Pantalla</string>
     <string name="pref_graph_settings">Gráfico</string>
     <string name="pref_interface_settings">Interfaz</string>
     <string name="pref_tile_settings">Tarjetas</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Mostrar batería del teléfono</string>
     <string name="pref_show_rig_battery">Mostrar batería del dispositivo (RileyLink o similar)</string>
     <string name="pref_show_basal_rate">Mostrar la tasa basal</string>
-    <string name="pref_show_temp_target">Mostrar objetivo temporal</string>
-    <string name="pref_show_reservoir_level">Mostrar el nivel del reservorio</string>
     <string name="pref_show_loop_status">Mostrar estado del lazo</string>
     <string name="pref_show_bg">Mostrar glucosa</string>
     <string name="pref_show_bgi">Mostrar BGI (Índice de glucosa en sangre)</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 horas</string>
     <string name="pref_unicode_in_complications">Símbolos Unicode en complicaciones</string>
     <string name="pref_version">Versión:</string>
-    <string name="pref_moreWatchfaceSettings">Más ajustes de la esfera del reloj</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Mira en la configuración de la esfera del reloj, por favor</string>
     <string name="menu_tempt">ObjetivoT</string>
     <string name="menu_tempt_long">Objetivo temporal</string>
     <string name="menu_wizard">Calculadora</string>
