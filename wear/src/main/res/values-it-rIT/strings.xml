@@ -13,7 +13,6 @@
     <string name="msg_warning_old">I dati di AAPS sono vecchi di %1$s ! Controlla il tuo sensore, xDrip+, NS, la configurazione di AAPS o altro!</string>
     <string name="pref_vibrate_on_bolus">Vibra durante bolo</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Schermo</string>
     <string name="pref_graph_settings">Grafico</string>
     <string name="pref_interface_settings">Interfaccia</string>
     <string name="pref_tile_settings">Tile</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Mostra batteria telefono</string>
     <string name="pref_show_rig_battery">Mostra batteria rig</string>
     <string name="pref_show_basal_rate">Mostra velocità basale</string>
-    <string name="pref_show_temp_target">Mostra Target Temporaneo</string>
-    <string name="pref_show_reservoir_level">Mostra Livello serbatoio</string>
     <string name="pref_show_loop_status">Mostra stato loop</string>
     <string name="pref_show_bg">Mostra BG</string>
     <string name="pref_show_bgi">Mostra BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 ore</string>
     <string name="pref_unicode_in_complications">Unicode nelle complicazioni</string>
     <string name="pref_version">Versione:</string>
-    <string name="pref_moreWatchfaceSettings">Più impostazioni watchface</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Controlla configurazione watchface.</string>
     <string name="menu_tempt">TempT</string>
     <string name="menu_tempt_long">Target Temporaneo</string>
     <string name="menu_wizard">Calcolatore</string>
