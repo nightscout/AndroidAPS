@@ -742,6 +742,8 @@ class AutomationRuntime(
             actionFactory.actionSendSMS(),
             actionFactory.actionSMBChange(),
             actionFactory.actionSmoothingChange(),
+            actionFactory.actionSMBMaxMinutesChange(),
+            actionFactory.actionUAMSMBMaxMinutesChange(),
             actionFactory.actionRunScene(),
             actionFactory.actionStopScene(),
             actionFactory.actionEnableScene(),
