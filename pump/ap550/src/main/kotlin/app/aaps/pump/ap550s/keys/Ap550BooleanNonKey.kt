@@ -1,0 +1,49 @@
+package app.aaps.pump.ap550s.keys
+
+import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
+
+/**
+ * Boolean values the AP550 driver stores but does not show on its own preference screen.
+ */
+enum class Ap550BooleanNonKey(
+    override val key: String,
+    override val defaultValue: Boolean
+) : BooleanNonPreferenceKey {
+
+    /**
+     * Emulate a temp basal above the base rate with an extended bolus.
+     *
+     * This is a non-preference key because the old `pref_ap550.xml` had the switch commented out:
+     * the AP550 screen never offered it. The default is false.
+     */
+    UseExtended("ap550_use_extended", false),
+
+    /**
+     * The pump's basal profile does not match what AAPS wants it to be.
+     *
+     * `isThisProfileSet` returns true (meaning "already set, no need to write") when it finds the
+     * pump profile equal to the requested one. But that answer comes from a cached profile the
+     * driver only refreshes once an hour, so a profile the user changed on the pump by hand, or a
+     * freshly bound pump, can look equal while it is not. This flag forces the write instead.
+     *
+     * The default is `true` on purpose: when the value is missing (fresh install, or right after
+     * unpair) we do not know the pump yet, so the safe answer is "write it". It is cleared only
+     * when a profile write to the pump succeeds.
+     */
+    BasalProfileMismatch("ap550_basal_profile_mismatch", true),
+
+    /** Whether the pump's log index has been fetched already. */
+    IsGetLogIndex("ap550_is_get_log_index", false),
+
+    /**
+     * When true, the driver reads one additional temp-basal history entry right after a reconnect,
+     * to catch the basal the pump ran while the link was down.
+     */
+    IsTempBasalRunningAfterDisconnect("ap550_is_temp_basal_running_after_disconnect", false),
+
+    /** Whether the bolus/temp-basal log index has been fetched already. */
+    IsGetBolusTempbasalLogIndex("ap550_is_get_bolus_tempbasal_log_index", false),
+
+    /** Whether the pump's basal profile matches the one AAPS wants to write. */
+    IsBasalSame("ap550_is_basal_same", false),
+}
