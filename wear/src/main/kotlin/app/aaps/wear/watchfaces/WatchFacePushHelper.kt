@@ -235,7 +235,7 @@ class WatchFacePushHelper(
             // Slot occupancy alone is not enough: after a manual uninstall of the face package
             // the slot can stay stale, and the user needs the install entry back (the install
             // then takes the update path and revives the slot)
-            val installed = installedFaceSlotId(createManager()) != null && facePackagePresent()
+            val installed = installLock.withLock { installedFaceSlotId(createManager()) } != null && facePackagePresent()
             sp.putBoolean(KEY_FACE_INSTALLED, installed)
             installed
         } catch (e: Exception) {
@@ -317,7 +317,7 @@ class WatchFacePushHelper(
         if (!isSupported()) {
             EventData.WatchFacePushStatus(supported = false)
         } else try {
-            val packageName = listOwnFaces(createManager()).installedWatchFaceDetails.firstOrNull()?.packageName
+            val packageName = installLock.withLock { listOwnFaces(createManager()) }.installedWatchFaceDetails.firstOrNull()?.packageName
             EventData.WatchFacePushStatus(
                 supported = true,
                 installedFace = PushedFace.entries.firstOrNull { it.packageName(context.packageName) == packageName }?.id,
@@ -334,6 +334,14 @@ class WatchFacePushHelper(
      * of them did run side by side: both saw an empty slot table, both called add, the first won with
      * the face the phone had just switched away from, and the second failed with "limit of watch
      * faces reached". Serialised, the second one finds the slot and updates it instead.
+     *
+     * A question to the service waits for this lock too: [isFaceInstalled], [isFaceActive] and the status for
+     * the phone. An update with another face puts the new package on the watch some seconds before the old
+     * one goes. A listing in that time makes the Watch Face Push service see two faces of this app where one
+     * is allowed. It then removes the new one ("Detected 2 watch faces ... Recovering by uninstalling"), and
+     * the update fails with error code 1. Seen on a Galaxy Watch 5: the wearer chose another face on the
+     * phone, and the preferences of the resend that follows asked for the status in the middle of the swap.
+     * The lock is not reentrant, so the code of an install calls `listOwnFaces` directly.
      */
     private val installLock = Mutex()
 
@@ -418,7 +426,7 @@ class WatchFacePushHelper(
     suspend fun isFaceActive(): Boolean = withContext(Dispatchers.IO) {
         if (!isSupported()) return@withContext false
         try {
-            createManager().isWatchFaceActive(facePackageName)
+            installLock.withLock { createManager().isWatchFaceActive(facePackageName) }
         } catch (e: Exception) {
             aapsLogger.error(LTag.WEAR, "WatchFacePush: active check failed", e)
             false
@@ -433,8 +441,10 @@ class WatchFacePushHelper(
             false
         }
 
-    private fun createManager(): WatchFacePushManager =
-        WatchFacePushManagerFactory.createWatchFacePushManager(context)
+    /** Makes the client of the Watch Face Push service. A test puts its own client here. */
+    internal var managerFactory: (Context) -> WatchFacePushManager = WatchFacePushManagerFactory::createWatchFacePushManager
+
+    private fun createManager(): WatchFacePushManager = managerFactory(context)
 
     private suspend fun listOwnFaces(manager: WatchFacePushManager): WatchFacePushManager.ListWatchFacesResponse {
         val response = manager.listWatchFaces()
