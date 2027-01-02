@@ -74,11 +74,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The name of this source in the user log. */
 internal val DexcomG7LogSource = DriverLogSource("DexcomG7")
@@ -300,6 +302,7 @@ class DexcomG7Plugin(
             pairingCerts = { host.pairingCertsStore().load() },
             wearPluginEnabled = ::wearPluginEnabled,
             onWatchReadings = ::onWatchReadings,
+            onCertificatesMissing = ::getCertificates,
         )
     }
 
@@ -638,9 +641,16 @@ class DexcomG7Plugin(
      * A sensor that stopped because there were none is connected again when they are here, see [connectStoppedSensors].
      */
     private fun getCertificates() = certsJobLock.withLock {
+        // First: a stopped plugin keeps the job, so that [onStop] can wait for its end.
+        val scope = ioScope() ?: return@withLock
         certsJob?.cancel()
-        certsJob = ioScope()?.launch {
-            while (!certsLoader.load()) delay(CERTS_RETRY_MS)
+        certsJob = scope.launch {
+            while (true) {
+                val before = certsLoader.stored.value
+                if (certsLoader.load()) break
+                // The start wizard can store them too. Then go on at once.
+                withTimeoutOrNull(CERTS_RETRY_MS) { certsLoader.stored.first { it != before } }
+            }
             watchHandover.refresh("certificates")
             connectStoppedSensors()
         }
@@ -687,6 +697,11 @@ class DexcomG7Plugin(
         workScopeLock.withLock { stopped = true }
         // Each step on its own: a driver that throws must not skip the steps after it. The work
         // cancel and the session service stop must always run.
+        // The download of the certificates first, and wait for its end. It must not connect a sensor after the drivers below are shut down, and not give the
+        // sensor to the watch again after the watch has let it go.
+        certsJobLock.withLock { certsJob.also { certsJob = null } }?.let { job ->
+            withContext(NonCancellable) { job.cancelAndJoin() }
+        }
         // Before the drivers go: the watch lets the sensor go too.
         stopStep("watch handover stop") { watchHandover.stop() }
         stopStep("watchdog cancel") { cancelReconnectWatchdog() }
@@ -694,10 +709,6 @@ class DexcomG7Plugin(
         stopStep("staging clock cancel") { stagingClock?.cancel(); stagingClock = null }
         stopStep("feed check cancel") { feedJob?.cancel() }
         feedJob = null
-        // And wait for its end: it must not connect a sensor after the drivers below are shut down.
-        certsJobLock.withLock { certsJob.also { certsJob = null } }?.let { job ->
-            withContext(NonCancellable) { job.cancelAndJoin() }
-        }
         // Only the instances that exist. Asking the registry for "the driver" would build a new
         // one just to shut it down.
         host.existingProductionDriver()?.let { production ->

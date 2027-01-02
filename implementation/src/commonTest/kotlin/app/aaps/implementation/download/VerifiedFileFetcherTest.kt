@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.download.VerifiedFileSource
 import app.aaps.implementation.download.VerifiedFileTestData.PAYLOAD
 import app.aaps.implementation.download.VerifiedFileTestData.PAYLOAD_SHA256
 import app.aaps.implementation.download.VerifiedFileTestData.XZ_CRC32
+import app.aaps.implementation.download.VerifiedFileTestData.XZ_CRC32_SHA256
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -43,7 +44,7 @@ class VerifiedFileFetcherTest {
     private val second = "https://second.example/file"
     private val source = VerifiedFileSource(
         urls = listOf(first, second),
-        sha256 = PAYLOAD_SHA256,
+        sha256 = XZ_CRC32_SHA256,
         compression = VerifiedFileSource.Compression.XZ,
     )
 
@@ -99,8 +100,8 @@ class VerifiedFileFetcherTest {
 
         assertEquals(
             listOf(
-                VerifiedFileAttempt(first, VerifiedFileFailure.WrongHash(PAYLOAD_SHA256)),
-                VerifiedFileAttempt(second, VerifiedFileFailure.WrongHash(PAYLOAD_SHA256)),
+                VerifiedFileAttempt(first, VerifiedFileFailure.WrongHash(XZ_CRC32_SHA256)),
+                VerifiedFileAttempt(second, VerifiedFileFailure.WrongHash(XZ_CRC32_SHA256)),
             ),
             result.attempts,
         )
@@ -174,7 +175,7 @@ class VerifiedFileFetcherTest {
 
     @Test
     fun refusesAFileThatIsNotPackedAndTooLarge() = runTest {
-        val plain = source.copy(compression = VerifiedFileSource.Compression.NONE, maxPayloadBytes = PAYLOAD.size - 1)
+        val plain = source.copy(sha256 = PAYLOAD_SHA256, compression = VerifiedFileSource.Compression.NONE, maxPayloadBytes = PAYLOAD.size - 1)
         val result = assertIs<VerifiedFileResult.Failed>(fetcher { file(PAYLOAD) }.download(plain))
         assertEquals(VerifiedFileFailure.TooLarge, result.attempts.first().failure)
     }
@@ -195,13 +196,28 @@ class VerifiedFileFetcherTest {
 
     @Test
     fun reportsADownloadThatCannotBeUnpacked() = runTest {
-        val result = assertIs<VerifiedFileResult.Failed>(fetcher { file(PAYLOAD) }.download(source))
+        val result = assertIs<VerifiedFileResult.Failed>(fetcher { file(PAYLOAD) }.download(source.copy(sha256 = PAYLOAD_SHA256)))
         assertIs<VerifiedFileFailure.CannotUnpack>(result.attempts.first().failure)
     }
 
     @Test
+    fun aFileWithTheWrongHashIsNeverUnpacked() = runTest {
+        var unpacked = 0
+        val fetcher = VerifiedFileFetcher(
+            httpClient = { HttpClient(MockEngine { file(PAYLOAD) }) },
+            aapsLogger = logger,
+            unpackXz = { bytes, _ -> bytes.also { unpacked++ } },
+        )
+
+        val result = assertIs<VerifiedFileResult.Failed>(fetcher.download(source))
+
+        assertEquals(VerifiedFileFailure.WrongHash(PAYLOAD_SHA256), result.attempts.first().failure)
+        assertEquals(0, unpacked)
+    }
+
+    @Test
     fun takesAFileThatIsNotPacked() = runTest {
-        val plain = source.copy(compression = VerifiedFileSource.Compression.NONE)
+        val plain = source.copy(sha256 = PAYLOAD_SHA256, compression = VerifiedFileSource.Compression.NONE)
         val ready = assertIs<VerifiedFileResult.Ready>(fetcher { file(PAYLOAD) }.download(plain))
         assertContentEquals(PAYLOAD, ready.payload)
     }
@@ -210,7 +226,7 @@ class VerifiedFileFetcherTest {
     fun neverWritesTheFileToTheLog() = runTest {
         fetcher { file() }.download(source)
         fetcher { file() }.download(source.copy(sha256 = "0".repeat(64)))
-        fetcher { file(PAYLOAD) }.download(source)
+        fetcher { file(PAYLOAD) }.download(source.copy(sha256 = PAYLOAD_SHA256))
 
         val content = "00112233"
         val encoded = Base64.encode(PAYLOAD)

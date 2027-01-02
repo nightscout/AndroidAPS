@@ -5,11 +5,8 @@ package app.aaps.implementation.download
  *
  * Android and the desktop use the XZ for Java library, iOS uses Foundation's LZMA.
  *
- * **Known limitation:** the whole file is unpacked before [maxBytes] is checked. With the
- * default download limit of 4 KB, the unpacked data cannot be more than about 28 MB. On iOS only, a
- * harmful file can also ask for a very large work buffer in its header. Android and the desktop refuse
- * such a file. We accept this on purpose, because a caller only lists addresses that it trusts. If a
- * source ever comes from a less trusted place, this is the spot to add a guard.
+ * Only for a file whose hash was checked before: the whole file is unpacked before [maxBytes] is checked, and on iOS a
+ * harmful file could ask for a very large work buffer in its header. [VerifiedFileFetcher] checks the hash first.
  *
  * @throws XzDecodeException when the input is not a valid `.xz` file, or when it unpacks to more
  *   than [maxBytes] bytes.

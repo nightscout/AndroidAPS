@@ -20,7 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.io.readByteArray
 
 /**
- * The work behind [VerifiedFileDownloaderImpl]: download, unpack and check a file.
+ * The work behind [VerifiedFileDownloaderImpl]: download, check and unpack a file.
  *
  * Kept apart from the DI class so the tests can give it a scripted HTTP client.
  *
@@ -69,6 +69,10 @@ internal class VerifiedFileFetcher(
             is Outcome.Usable   -> download.payload
         }
 
+        // Before the unpacking, so the unpacker never gets a file that nobody checked.
+        val actual = sha256(packed).toHexString()
+        if (actual != source.sha256) return Outcome.Unusable(VerifiedFileFailure.WrongHash(actual))
+
         val payload = when (source.compression) {
             VerifiedFileSource.Compression.NONE -> {
                 if (packed.size > source.maxPayloadBytes) return Outcome.Unusable(VerifiedFileFailure.TooLarge)
@@ -85,8 +89,6 @@ internal class VerifiedFileFetcher(
             }
         }
 
-        val actual = sha256(payload).toHexString()
-        if (actual != source.sha256) return Outcome.Unusable(VerifiedFileFailure.WrongHash(actual))
         return Outcome.Usable(payload)
     }
 

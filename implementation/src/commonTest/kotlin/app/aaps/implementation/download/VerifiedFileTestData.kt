@@ -22,6 +22,9 @@ internal object VerifiedFileTestData {
             "oUQozjmI7mMUlBYXZzWYk0b8SM9B65lYYG/y5wDVfXSPaFI93CNzz/0AAAAIBFHgAAF4dPDzCJCQQpkNAQAAAAABWVo="
     )
 
+    /** The hash of [XZ_CRC32] itself, so before it is unpacked. */
+    const val XZ_CRC32_SHA256 = "ebd115b1e6d06827fbc7657e5d2147516aa31b05f07fda800ea853c5dd5652ad"
+
     /** CRC64 check, what the `xz` command line tool uses when nothing else is asked. */
     val XZ_CRC64: ByteArray = b64(
         "/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4ABzAGBdAD2IiMc0K23NZCeYZ2cx8SH7/4WrMC/NpXNtczZQJShHIwgScaPwUqpjtjMdXQEG9pbSMhTz" +

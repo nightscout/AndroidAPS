@@ -50,9 +50,9 @@ sealed interface VerifiedFileFailure {
     /** The download, or the file after unpacking, was bigger than the source allows. */
     data object TooLarge : VerifiedFileFailure
 
-    /** The download could not be unpacked. */
+    /** The file is the right one, but it could not be unpacked. Then the source is wrong, not the server. */
     data class CannotUnpack(val message: String) : VerifiedFileFailure
 
-    /** The file is not the one this release expects. */
+    /** The download is not the file that this release expects. */
     data class WrongHash(val actual: String) : VerifiedFileFailure
 }

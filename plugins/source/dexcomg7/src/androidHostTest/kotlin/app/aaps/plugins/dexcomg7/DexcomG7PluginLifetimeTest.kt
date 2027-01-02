@@ -8,6 +8,8 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
@@ -27,10 +29,12 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
+import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -72,6 +76,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
     fun setup() = runTest {
         whenever(certsLoader.isLoaded()).thenReturn(true)
         whenever(certsLoader.load()).thenReturn(true)
+        whenever(certsLoader.stored).thenReturn(certsStored)
         whenever(persistenceLayer.getBgReadingsDataFromTime(any(), any())).thenReturn(emptyList())
         driver = G7CgmDriverStub()
         host = FakeHost(driver)
@@ -80,6 +85,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
 
     private val alertRaiser: DexcomG7AlertRaiser = mock()
     private val certsLoader: DexcomG7CertsLoader = mock()
+    private val certsStored = MutableStateFlow(0)
 
     private fun pluginWith(fakeHost: FakeHost) = DexcomG7Plugin(
         rh, AAPSLoggerTest(), preferences, config, notificationManager, fakeHost, persistenceLayer,
@@ -168,6 +174,52 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         assertThat(presoak.resumeCalls.get()).isEqualTo(presoakAtStart + 1)
         assertThat(main.resumeCalls.get()).isEqualTo(mainAtStart)
         waiting.onStop()
+    }
+
+    /** The wizard downloads them by itself. The plugin waits up to an hour for its own next try. */
+    @Test
+    fun `a stopped sensor is connected at once when the start wizard has stored the certificates`() = runTest {
+        certificatesHere(false)
+        val stopped = StoppingDriver()
+        val waiting = pluginWith(FakeHost(stopped))
+        waiting.onStart()
+        verify(certsLoader, timeout(5_000)).load()
+        stopped.stopWithoutCertificates(waiting)
+        verify(certsLoader, timeout(5_000).times(2)).load()
+        val before = stopped.resumeCalls.get()
+
+        certificatesHere(true)
+        certsStored.value++
+
+        awaitUntil { stopped.resumeCalls.get() > before }
+        assertThat(stopped.resumeCalls.get()).isEqualTo(before + 1)
+        waiting.onStop()
+    }
+
+    @Test
+    fun `a watch without certificates starts the download of the plugin`() = runTest {
+        whenever(preferences.get(DexcomG7BooleanKey.WatchDirect)).thenReturn(true)
+        whenever(preferences.observe(DexcomG7BooleanKey.WatchDirect)).thenReturn(MutableStateFlow(true))
+        whenever(preferences.observe(DexcomG7BooleanKey.WatchReadingsToLoop)).thenReturn(MutableStateFlow(false))
+        certificatesHere(false)
+        val sent = CopyOnWriteArrayList<EventData.CgmWatchDirect>()
+        val withWatch = FakeHost(CountingDriver(), watch = { sent += it })
+        withWatch.slotStore(null).apply {
+            saveIdentity(G7SensorIdentity(pin = "4826"))
+            saveLastMac(MAC)
+            saveSharedKey(ByteArray(16))
+        }
+        val waiting = pluginWith(withWatch)
+        waiting.onStart()
+        verify(certsLoader, timeout(5_000)).load()
+        awaitUntil { sent.isNotEmpty() }
+        assertThat(sent.last().active).isTrue()
+
+        rxBus.send(EventData.CgmWatchStatus(EventData.CgmWatchState.REFUSED, address = MAC, detail = "${G7PairingCerts.MESSAGE_MISSING}: test"))
+
+        verify(certsLoader, timeout(5_000).times(2)).load()
+        waiting.onStop()
+        assertThat(sent.last().active).isFalse()
     }
 
     /** Each new session ends the "sensor failed" alert and raises it again, so the alarm would ring every few minutes. */
@@ -482,6 +534,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
      */
     private class FakeHost(
         private val driver: G7CgmDriver, private val built: Boolean = true, private val staging: G7CgmDriver = driver,
+        private val watch: DexcomG7WatchTransport? = null,
     ) : DexcomG7Host {
 
         private val stores = mutableMapOf<String?, G7SensorStore>()
@@ -490,6 +543,8 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         var driverRequests = 0
         var attachCount = 0
         val sessionServiceWanted = mutableListOf<Boolean>()
+
+        override fun watchTransport(rxBus: RxBus): DexcomG7WatchTransport? = watch
 
         override fun attachPlatform(driver: G7CgmDriver) {
             attachCount++
@@ -558,5 +613,10 @@ class DexcomG7PluginLifetimeTest : TestBase() {
                 }
             }.block()
         }
+    }
+
+    private companion object {
+
+        const val MAC = "AA:BB:CC:DD:EE:01"
     }
 }

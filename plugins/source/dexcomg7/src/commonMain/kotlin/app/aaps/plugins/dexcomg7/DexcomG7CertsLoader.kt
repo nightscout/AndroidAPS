@@ -9,6 +9,10 @@ import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -28,6 +32,11 @@ class DexcomG7CertsLoader(
 
     /** One download at a time: the second caller finds what the first one stored. */
     private val mutex = Mutex()
+
+    private val _stored = MutableStateFlow(0)
+
+    /** Goes up each time new certificates are stored, whoever asked for the download: the start wizard or the plugin. */
+    val stored: StateFlow<Int> = _stored.asStateFlow()
 
     /** True when this phone has certificates, also when they are from an older file. */
     fun isLoaded(): Boolean = host.pairingCertsStore().load() != null
@@ -55,6 +64,7 @@ class DexcomG7CertsLoader(
         }
         host.pairingCertsStore().save(certs, SOURCE.sha256)
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_CERTS: stored $certs")
+        _stored.update { it + 1 }
         return true
     }
 
@@ -62,7 +72,7 @@ class DexcomG7CertsLoader(
 
         val SOURCE = VerifiedFileSource(
             urls = listOf("https://androidaps.readthedocs.io/en/dev/_static/0542acd.hdk"),
-            sha256 = "9befe76ab2e1b124cef7cb98cdcf1bc193ddc3b5214e3693b62cdc28db8d7152",
+            sha256 = "0542acdcdb8cf1da8b07618b8635ce03eca2318b6abe59fdd796ab69bf3b9923",
             compression = VerifiedFileSource.Compression.XZ,
         )
     }

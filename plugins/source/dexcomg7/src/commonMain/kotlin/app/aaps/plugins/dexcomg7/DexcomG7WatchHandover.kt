@@ -1,5 +1,7 @@
 package app.aaps.plugins.dexcomg7
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -62,6 +64,7 @@ data class DexcomG7WatchReport(val status: EventData.CgmWatchStatus, val receive
  * @param pairingCerts reads the phone's certificates for a first pairing, live, on every call.
  * @param wearPluginEnabled whether the Wear plugin is on. Without it no message reaches a watch, so
  *   the feature is not offered (see [isOffered]).
+ * @param onCertificatesMissing the watch needs the certificates and this phone has none either.
  * @param onWatchReadings gets the watch's readings that passed the checks, for the loop.
  */
 class DexcomG7WatchHandover(
@@ -74,10 +77,17 @@ class DexcomG7WatchHandover(
     private val pairingCerts: () -> G7PairingCerts? = { null },
     private val wearPluginEnabled: () -> Boolean = { true },
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val onCertificatesMissing: () -> Unit = {},
     private val onWatchReadings: (List<G7GlucoseSample>) -> Unit = {},
 ) {
 
     private var job: Job? = null
+
+    /** Between [stop] and [start]. A late message must not give the sensor to the watch again. Guarded by [sendLock]. */
+    private var stopped = false
+    private val sendLock = AapsLock()
+
+    @Volatile private var lastCertificatesAskAtMs: Long? = null
 
     @Volatile private var lastSent: EventData.CgmWatchDirect? = null
 
@@ -109,6 +119,7 @@ class DexcomG7WatchHandover(
 
     fun start(scope: CoroutineScope) {
         if (transport == null) return
+        sendLock.withLock { stopped = false }
         job?.cancel()
         job = scope.launch {
             launch { rxBus.toFlow(EventData.CgmWatchStatus::class).collect { onStatus(it) } }
@@ -132,19 +143,22 @@ class DexcomG7WatchHandover(
     fun stop() {
         job?.cancel()
         job = null
-        if (transport != null && lastSent?.active == true) send(EventData.CgmWatchDirect(active = false), "plugin stopped")
+        sendLock.withLock {
+            stopped = true
+            if (transport != null && lastSent?.active == true) send(EventData.CgmWatchDirect(active = false), "plugin stopped")
+        }
     }
 
     /** Sends the wanted state only when it changed: a new sensor, a new key, a sensor gone. */
-    fun refresh(reason: String) {
-        if (transport == null) return
+    fun refresh(reason: String) = sendLock.withLock {
+        if (transport == null || stopped) return@withLock
         val wanted = wanted()
         if (DexcomG7WatchDirectRules.changed(lastSent, wanted)) send(wanted, reason)
     }
 
     /** Sends the wanted state, also when it did not change (a promotion, a watch that asked). */
-    fun resend(reason: String) {
-        if (transport == null) return
+    fun resend(reason: String) = sendLock.withLock {
+        if (transport == null || stopped) return@withLock
         send(wanted(), reason)
     }
 
@@ -182,6 +196,19 @@ class DexcomG7WatchHandover(
             lastCorrectionAtMs = now
             resend("watch is out of step")
         }
+        if (status.detail?.startsWith(G7PairingCerts.MESSAGE_MISSING) == true) giveCertificates(now)
+    }
+
+    /**
+     * The watch stopped because it has no certificates. It can have missed the message with them, or this phone has none.
+     * The watch also answers each message of the phone with its state, so this does something at most once per
+     * [CERTIFICATES_ASK_INTERVAL_MS].
+     */
+    private fun giveCertificates(now: Long) {
+        val wanted = wanted()
+        if (!wanted.active || lastCertificatesAskAtMs?.let { now - it < CERTIFICATES_ASK_INTERVAL_MS } == true) return
+        lastCertificatesAskAtMs = now
+        if (wanted.pairingCerts != null) resend("watch has no certificates") else onCertificatesMissing()
     }
 
     /**
@@ -209,5 +236,7 @@ class DexcomG7WatchHandover(
 
         /** Two reading times from the watch that are closer than this are the same reading. */
         const val SAME_WATCH_READING_MS = 60_000L
+
+        const val CERTIFICATES_ASK_INTERVAL_MS = 5 * 60_000L
     }
 }

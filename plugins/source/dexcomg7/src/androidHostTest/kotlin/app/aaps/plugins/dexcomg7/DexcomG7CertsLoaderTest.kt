@@ -44,7 +44,9 @@ class DexcomG7CertsLoaderTest {
     @Test
     fun `a release that expects another file downloads it`() = runTest {
         store.save(OLD, fileSha256 = "0".repeat(64))
-        assertThat(loader().load()).isTrue()
+        val loader = loader()
+        assertThat(loader.load()).isTrue()
+        assertThat(loader.stored.value).isEqualTo(1)
         assertThat(store.load()).isEqualTo(NEW)
         assertThat(store.fileSha256()).isEqualTo(DexcomG7CertsLoader.SOURCE.sha256)
     }

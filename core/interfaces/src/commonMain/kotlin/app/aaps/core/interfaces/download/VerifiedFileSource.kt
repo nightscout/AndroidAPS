@@ -10,7 +10,9 @@ package app.aaps.core.interfaces.download
  * file itself. The downloader never looks inside the file.
  *
  * @property urls the addresses to try, in this order. Each one must use `https`.
- * @property sha256 the SHA-256 of the file **after** it is unpacked, as 64 lower case hex digits.
+ * @property sha256 the SHA-256 of the file as the server gives it, so **before** it is unpacked, as 64 lower case hex
+ *   digits. For a file that is not packed, this is the hash of the file itself. A file with another hash is never
+ *   unpacked or used. Every address must give exactly the same file.
  * @property compression how the file is packed on the server.
  * @property maxDownloadBytes the most bytes accepted from the server, before unpacking. Keep it small:
  *   an `.xz` file can unpack to about 7000 times its size. For a file that is not packed, set it to the
