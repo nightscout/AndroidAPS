@@ -48,6 +48,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.utils.DateTimeUtil
+import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
@@ -520,6 +521,13 @@ class OmnipodDashPumpPlugin(
             preferences.observe(OmnipodBooleanPreferenceKey.LowReservoirAlert).drop(1).map {},
             preferences.observe(OmnipodIntPreferenceKey.LowReservoirAlertUnits).drop(1).map {},
         ).collectResilient(newScope, aapsLogger, LTag.PUMP) { commandQueue.customCommand(CommandUpdateAlertConfiguration()) }
+        // Each answer of the pod changes the pod state. The reservoir, the last bolus and the time of the last answer
+        // are what the overview, KeepAlive and the pump status for Nightscout read. Without this they stayed old until
+        // the next status read: after a bolus the overview showed "50+ U" for a pod that had reported 45.20 U, KeepAlive
+        // took the status as outdated (a real pod, 2026-12-10), and the pump status for Nightscout had the time of
+        // the answer before the SMB or the temp basal.
+        rxBus.toFlow(EventOmnipodDashPumpValuesChanged::class)
+            .collectResilient(newScope, aapsLogger, LTag.PUMP) { syncPumpFlows() }
     }
 
     override suspend fun onStop() {
@@ -543,7 +551,7 @@ class OmnipodDashPumpPlugin(
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
 
         // Same staleness guard as deliverTreatment: refresh the reservoir from the current pod state so a freshly
-        // activated pod (whose _reservoirLevel is still the 0.0 init until the next getPumpStatus) isn't wrongly skipped.
+        // activated pod (whose _reservoirLevel may still be the 0.0 init) isn't wrongly skipped.
         syncPumpFlows()
         val availableInsulin = reservoirLevel.value.cU
         if (requestedInsulinAmount > availableInsulin) {
@@ -679,9 +687,9 @@ class OmnipodDashPumpPlugin(
             bolusDeliveryInProgress = true
             aapsLogger.info(LTag.PUMP, "Delivering treatment: $detailedBolusInfo $bolusCanceled")
             // Recompute the reservoir from the current pod state before the gate below. _reservoirLevel is otherwise
-            // refreshed only by getPumpStatus(), so right after a pod activation (no status poll yet) it is still its
-            // 0.0 init and the gate would falsely reject every bolus as "not enough insulin". podStateManager is the
-            // source of truth here (a full pod → pulsesRemaining null → the 75.0 fallback in syncPumpFlows).
+            // refreshed from another thread, after each answer of the pod, so right after a pod activation it can still
+            // be its 0.0 init and the gate would falsely reject every bolus as "not enough insulin". podStateManager is
+            // the source of truth here (a full pod → pulsesRemaining null → the 75.0 fallback in syncPumpFlows).
             syncPumpFlows()
             val requestedBolusAmount = detailedBolusInfo.insulin
             if (requestedBolusAmount > reservoirLevel.value.cU) {
