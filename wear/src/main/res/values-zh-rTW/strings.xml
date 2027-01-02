@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS 資料已過期 %1$s！請檢查您的傳感器、xDrip+、NS、AAPS 配置或其他！</string>
     <string name="pref_vibrate_on_bolus">注射時震動</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">顯示</string>
     <string name="pref_graph_settings">圖表</string>
     <string name="pref_interface_settings">介面</string>
     <string name="pref_tile_settings">面板</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">顯示手機電池</string>
     <string name="pref_show_rig_battery">顯示裝置電池</string>
     <string name="pref_show_basal_rate">顯示基礎率</string>
-    <string name="pref_show_temp_target">顯示臨時目標</string>
-    <string name="pref_show_reservoir_level">顯示胰島素庫存劑量</string>
     <string name="pref_show_loop_status">顯示循環狀態</string>
     <string name="pref_show_bg">顯示血糖指數</string>
     <string name="pref_show_bgi">顯示血糖影響</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 小時</string>
     <string name="pref_unicode_in_complications">小工具功能中的 Unicode</string>
     <string name="pref_version">版本：</string>
-    <string name="pref_moreWatchfaceSettings">更多錶盤設定</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">請查看錶盤設定。</string>
     <string name="menu_tempt">臨時目標</string>
     <string name="menu_tempt_long">臨時目標</string>
     <string name="menu_wizard">計算機</string>
