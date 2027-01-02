@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS verileri %1$s eski! Sensörünüzü, xDrip+, NS, AAPS yapılandırmasını veya diğerlerini kontrol edin!</string>
     <string name="pref_vibrate_on_bolus">Bolus\'ta Titreşim</string>
     <string name="units_short">Ü</string>
-    <string name="pref_display_settings">Ekran</string>
     <string name="pref_graph_settings">Grafik</string>
     <string name="pref_interface_settings">Arayüz</string>
     <string name="pref_tile_settings">Paneller</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Telefon Pilini Göster</string>
     <string name="pref_show_rig_battery">Teçhizat Pilini Göster</string>
     <string name="pref_show_basal_rate">Bazal Oranı Göster</string>
-    <string name="pref_show_temp_target">Geçici Hedefi Göster</string>
-    <string name="pref_show_reservoir_level">Rezervuar Seviyesini Göster</string>
     <string name="pref_show_loop_status">Döngü Durumunu Göster</string>
     <string name="pref_show_bg">KŞ göster</string>
     <string name="pref_show_bgi">KŞ Etkisi Göster</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 saat</string>
     <string name="pref_unicode_in_complications">Komplikasyonlarda Unicode</string>
     <string name="pref_version">Versiyon:</string>
-    <string name="pref_moreWatchfaceSettings">Diğer saat arayüzü ayarları</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Lütfen saat arayüzü yapılandırmasına bakın.</string>
     <string name="menu_tempt">GH</string>
     <string name="menu_tempt_long">Geçici Hedef</string>
     <string name="menu_wizard">Hesaplayıcı</string>
