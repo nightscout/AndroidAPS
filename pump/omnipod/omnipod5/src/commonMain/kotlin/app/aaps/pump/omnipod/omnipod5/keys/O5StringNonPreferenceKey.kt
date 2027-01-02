@@ -13,6 +13,9 @@ enum class O5StringNonPreferenceKey(
 
     PodState("AAPS.Omnipod5.pod_state", ""),
 
+    /** The emulated pod, only with the `emulate_omnipod_5` option. Not exported: it belongs to this phone. */
+    EmulatedPod("AAPS.Omnipod5.emulated_pod", "", exportable = false),
+
     /** Holds Keystore-encrypted O5 registration (credential) data - never exported, since
      *  unlike pod connection state, this contains actual key material. */
     RegistrationData("AAPS.Omnipod5.registration_data_encrypted", "", exportable = false),

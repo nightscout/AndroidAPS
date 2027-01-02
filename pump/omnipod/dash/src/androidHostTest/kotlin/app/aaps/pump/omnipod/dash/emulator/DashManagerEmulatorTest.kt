@@ -275,6 +275,27 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
     }
 
+    /** The same driver and the same emulator, with no app start between the two pods. */
+    @Test
+    fun `after a deactivation a new pod is activated without an app start`() {
+        activate()
+        val old = emulator.state.address
+        manager.deactivatePod().runToEnd()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        // As the plugin does after the deactivation.
+        podState.reset()
+
+        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
+        // A full pod, see setUp.
+        emulator.state.reservoirPulses = FULL_POD_PULSES
+        manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).runToEnd()
+
+        assertThat(emulator.state.address).isNotEqualTo(old)
+        assertThat(podState.bluetoothAddress).isEqualTo(emulator.state.address)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
+        assertThat(emulator.state.running).isTrue()
+    }
+
     /**
      * From the answer of the pod to the record in AAPS: the pod stops with a fault while AAPS has no contact with it, and
      * the first status read comes 45 minutes later. The record of "no delivery" starts when the pod stopped.

@@ -1057,6 +1057,134 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `the pod is saved after each change and before its answer`() {
+        val saved = mutableListOf<String>()
+        emulator = PodEmulator(now = { clock }, save = { saved += it })
+        fun lastSaved() = PodEmulator.restore(saved.last().encodeToByteArray()).state
+        fun assertSaved(what: String, change: () -> Unit) {
+            val before = saved.size
+            change()
+            assertTrue(saved.size > before, what)
+        }
+
+        assertSaved("pairing") { emulator.paired(ByteArray(16) { 1 }) }
+        assertTrue(lastSaved().paired)
+        assertSaved("session number") { assertTrue(emulator.takeSessionNumber(7)) }
+        assertEquals(7, lastSaved().sessionNumber)
+        activate()
+        // The driver gets no answer, but the pod ran the command and is saved with it.
+        emulator.loseAnswer(EmulatedCommand.BOLUS_START)
+        assertSaved("bolus") { assertNull(send(bolus(2.0))) }
+        assertEquals(40, lastSaved().bolus?.pulses)
+        assertSaved("alarm") { assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION)) }
+        assertTrue(lastSaved().faulted)
+        assertSaved("new pod") { emulator.replaceWithNewPod() }
+        assertEquals(emulator.state.address, lastSaved().address)
+        assertFalse(lastSaved().paired)
+    }
+
+    @Test
+    fun `a reset and a late activation are saved`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        assertTrue(emulator.resetWithFault())
+        assertEquals(0, PodEmulator.restore(saved.encodeToByteArray()).state.totalPulses)
+
+        emulator.replaceWithNewPod()
+        assertTrue(emulator.waitTooLongWithActivation())
+        assertEquals(EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED, PodEmulator.restore(saved.encodeToByteArray()).state.podStatus)
+    }
+
+    @Test
+    fun `after an app start the pod goes on when the driver knows it`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        send(bolus(2.0))
+        val address = emulator.state.address
+
+        // The bolus takes 80 s. The app is off for 20 s of it.
+        clock += 20_000
+        emulator = PodEmulator.savedOrNew(saved, address, now = { clock }) { saved = it }
+
+        assertEquals(address, emulator.state.address)
+        assertEquals(30, status().bolusPulsesRemaining.toInt())
+        clock += 60_000
+        assertEquals(DeliveryStatus.BASAL_ACTIVE, status().deliveryStatus)
+        assertEquals(2.0, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
+        // It is saved from here on too.
+        assertEquals(2.0, PodEmulator.restore(saved.encodeToByteArray()).state.deliveredBoluses.single(), 0.0001)
+    }
+
+    /** As when the user installs an older build after a newer one. */
+    @Test
+    fun `a saved pod with a field that this build does not know is the same pod`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        val address = emulator.state.address
+        val fromNewerBuild = saved.replaceFirst("{", """{"fieldOfANewerBuild":{"a":[1]},""")
+
+        val pod = PodEmulator.savedOrNew(fromNewerBuild, address, now = { clock }) { }.state
+
+        assertEquals(address, pod.address)
+        assertTrue(pod.running)
+    }
+
+    @Test
+    fun `a new pod is saved before its pairing`() {
+        // The driver stores the address during the scan, so the app can stop between the scan and the end of the pairing.
+        var saved = ""
+        val address = PodEmulator.savedOrNew(null, null, now = { clock }) { saved = it }.state.address
+
+        assertEquals(address, PodEmulator.savedOrNew(saved, address, now = { clock }) { }.state.address)
+    }
+
+    @Test
+    fun `after an app start there is a new pod when the driver does not know the saved one`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        val address = emulator.state.address
+
+        val starts = mapOf(
+            "the driver has no pod" to (saved to null),
+            "the driver has another pod" to (saved to "EE:00:00:00:00:00"),
+            "nothing saved" to (null to address),
+            "empty text" to ("" to address),
+            "no JSON" to ("{" to address),
+            "JSON of something else" to ("""{"something":1}""" to address)
+        )
+        for ((what, start) in starts) {
+            val pod = PodEmulator.savedOrNew(start.first, start.second, now = { clock }) { }.state
+            assertTrue(pod.address != address, what)
+            assertEquals(EmulatedPodState.STATUS_FILLED, pod.podStatus, what)
+        }
+    }
+
+    @Test
+    fun `only a deactivated pod is replaced`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        val old = emulator.state.address
+
+        assertFalse(emulator.replaceDeactivatedPod())
+        emulator.raise(EmulatedAlarm.OCCLUSION)
+        assertFalse(emulator.replaceDeactivatedPod())
+        assertEquals(old, emulator.state.address)
+
+        emulator.state.podStatus = EmulatedPodState.STATUS_DEACTIVATED
+        assertTrue(emulator.replaceDeactivatedPod())
+        assertTrue(emulator.state.address != old)
+        assertFalse(emulator.state.paired)
+        // The driver stores the address of the new pod during its scan, so the new pod is saved at once.
+        assertEquals(emulator.state.address, PodEmulator.restore(saved.encodeToByteArray()).state.address)
+        assertFalse(emulator.replaceDeactivatedPod())
+    }
+
+    @Test
     fun `a new pod has a new address and is not paired`() {
         activate()
         emulator.paired(ByteArray(16))

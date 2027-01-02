@@ -8,7 +8,8 @@ import app.aaps.core.interfaces.concurrent.withLock
  *
  * A test that kills the app starts it again in a new process. A real pump runs on meanwhile, so that test puts the
  * saved emulator in here before the graph is built, with the bolus it is giving. Production makes a new holder for
- * its one graph, so each app start has new emulated pumps, as before.
+ * its one graph, so each app start has new emulated pumps. Only a driver that saves its emulated pump itself gets the same
+ * one back, as the Omnipod Dash and Omnipod 5 drivers do.
  */
 class PumpEmulators {
 
