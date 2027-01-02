@@ -209,6 +209,11 @@ sealed interface BatchAction {
      * [food] is null for a new food. For a change, the master finds its own copy by [Remove.Ref] (Nightscout id, or
      * the local id on the master's own screen) and refuses the change when it does not have the food. The values
      * replace the stored ones. The master keeps the fields that the screen does not show (the glycemic index).
+     *
+     * The values keep their decimals (14.8 g). [barcode], [note], [fiber], [sugars] and [image] are null when the food
+     * has none.
+     * [newFieldsKnown] is false when the sender is an older client that does not know these five fields: the master
+     * then keeps its own values of them.
      */
     data class FoodSave(
         val food: Remove.Ref?,
@@ -217,9 +222,15 @@ sealed interface BatchAction {
         val subCategory: String?,
         val portion: Double,
         val unit: String,
-        val carbs: Int,
-        val fat: Int?,
-        val protein: Int?,
-        val energy: Int?
+        val carbs: Double,
+        val fat: Double?,
+        val protein: Double?,
+        val energy: Double?,
+        val barcode: String? = null,
+        val note: String? = null,
+        val fiber: Double? = null,
+        val sugars: Double? = null,
+        val image: String? = null,
+        val newFieldsKnown: Boolean = true
     ) : BatchAction
 }

@@ -190,12 +190,12 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
 
     // ----- Food: the master is the only phone that writes food, a client sends its change here -----
 
-    private val apple = FD(id = 4L, ids = IDs(nightscoutId = "f1"), name = "Apple", portion = 100.0, carbs = 12, gi = 2)
+    private val apple = FD(id = 4L, ids = IDs(nightscoutId = "f1"), name = "Apple", portion = 100.0, carbs = 12.0, gi = 2)
 
-    private fun save(food: BatchAction.Remove.Ref?, name: String = "Apple", carbs: Int = 14) =
+    private fun save(food: BatchAction.Remove.Ref?, name: String = "Apple", carbs: Double = 14.0) =
         BatchAction.FoodSave(
             food = food, name = name, category = " Fruit ", subCategory = " ", portion = 150.0, unit = "g", carbs = carbs,
-            fat = null, protein = 1, energy = 200
+            fat = null, protein = 1.0, energy = 200.0
         )
 
     @Test
@@ -232,7 +232,7 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         assertThat(stored.id).isEqualTo(4L)
         assertThat(stored.ids.nightscoutId).isEqualTo("f1")
         assertThat(stored.gi).isEqualTo(2)
-        assertThat(stored.carbs).isEqualTo(14)
+        assertThat(stored.carbs).isEqualTo(14.0)
         assertThat(stored.portion).isEqualTo(150.0)
         assertThat(stored.category).isEqualTo("Fruit")
         assertThat(stored.subCategory).isNull()
@@ -267,11 +267,54 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
 
     @Test
     fun `a food save is described by its name and carbs`() = runTest {
-        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = 9)))
+        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = 9.0)))
 
         assertThat(plan.refusal).isNull()
         assertThat(plan.lines).hasSize(2)
         assertThat(plan.lines[0].text).contains("Pear")
         assertThat(plan.lines[1].text).contains("9")
+    }
+
+    @Test
+    fun `a food save with decimals shows the decimals`() = runTest {
+
+        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = 14.8)))
+
+        assertThat(plan.lines[1].text).contains("14.8")
+    }
+
+    private val chocolate = apple.copy(name = "Chocolate", barcode = "3017620422003", note = "for sport", fiber = 3.4, sugars = 56.3, image = "https://example.org/c.jpg")
+
+    @Test
+    fun `a change stores the barcode, the note, the fiber, the sugars and the picture that it carries`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(chocolate))
+
+        sut.saveFoods(
+            listOf(save(BatchAction.Remove.Ref(nsId = "f1"), carbs = 57.5).copy(barcode = "123", note = null, fiber = 4.0, sugars = 50.5, image = null)),
+            Sources.NSClient
+        ) { }
+
+        val stored = argumentCaptor<FD>().apply { verify(persistenceLayer).insertOrUpdateFood(capture()) }.firstValue
+        assertThat(stored.carbs).isEqualTo(57.5)
+        assertThat(stored.barcode).isEqualTo("123")
+        assertThat(stored.note).isNull()
+        assertThat(stored.fiber).isEqualTo(4.0)
+        assertThat(stored.sugars).isEqualTo(50.5)
+        assertThat(stored.image).isNull()
+    }
+
+    /** An older client does not know these fields: its change must not remove them. */
+    @Test
+    fun `a change from an older client keeps the barcode, the note, the fiber, the sugars and the picture`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(chocolate))
+
+        sut.saveFoods(listOf(save(BatchAction.Remove.Ref(nsId = "f1")).copy(newFieldsKnown = false)), Sources.NSClient) { }
+
+        val stored = argumentCaptor<FD>().apply { verify(persistenceLayer).insertOrUpdateFood(capture()) }.firstValue
+        assertThat(stored.barcode).isEqualTo("3017620422003")
+        assertThat(stored.note).isEqualTo("for sport")
+        assertThat(stored.fiber).isEqualTo(3.4)
+        assertThat(stored.sugars).isEqualTo(56.3)
+        assertThat(stored.image).isEqualTo("https://example.org/c.jpg")
     }
 }

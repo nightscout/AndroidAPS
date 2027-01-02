@@ -296,7 +296,18 @@ data class BatchActionDto(
     val unit: String? = null,
     val fat: Int? = null,
     val protein: Int? = null,
-    val energy: Int? = null
+    val energy: Int? = null,
+    // food_save since AAPS 4.1: the same values with their decimals, and the new fields. [carbs], [fat], [protein] and
+    // [energy] still carry the rounded values, so an older master, which ignores these fields, can store the food.
+    val foodCarbs: Double? = null,
+    val foodFat: Double? = null,
+    val foodProtein: Double? = null,
+    val foodEnergy: Double? = null,
+    val foodFiber: Double? = null,
+    val foodSugars: Double? = null,
+    val foodBarcode: String? = null,
+    val foodNote: String? = null,
+    val foodImage: String? = null
 ) {
 
     companion object {

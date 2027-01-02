@@ -224,7 +224,7 @@ internal class FoodManagementViewModelTest {
         whenever(batchExecutor.commit(eq(7L), eq(Sources.Food), any(), any())).thenReturn(ActionProgress.Applied)
         build(client = true)
         runPending()
-        val food = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, gi = 2, ids = IDs(nightscoutId = "f1"))
+        val food = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12.0, gi = 2, ids = IDs(nightscoutId = "f1"))
         sut.openEditor(food)
         sut.updateEditorCarbs("14")
         sut.updateEditorFat("")
@@ -236,7 +236,7 @@ internal class FoodManagementViewModelTest {
         verify(batchExecutor).prepare(captor.capture(), eq(Sources.Food), eq("Edit Food"))
         val save = captor.firstValue.single() as BatchAction.FoodSave
         assertThat(save.food).isEqualTo(BatchAction.Remove.Ref(nsId = "f1", localId = 3))
-        assertThat(save.carbs).isEqualTo(14)
+        assertThat(save.carbs).isEqualTo(14.0)
         assertThat(save.fat).isNull()
         verify(persistenceLayer, never()).insertOrUpdateFood(any())
         assertThat(sut.uiState.value.showEditor).isFalse()
@@ -277,7 +277,7 @@ internal class FoodManagementViewModelTest {
         whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Prepared(id = 9))
         build(client = false)
         runPending()
-        sut.openEditor(FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, ids = IDs(nightscoutId = "f1")))
+        sut.openEditor(FD(id = 3, name = "Apple", portion = 100.0, carbs = 12.0, ids = IDs(nightscoutId = "f1")))
 
         sut.deleteAndCloseEditor()
         runPending()
@@ -290,4 +290,69 @@ internal class FoodManagementViewModelTest {
         assertThat(sut.removal.confirmation.value?.id).isEqualTo(9)
         assertThat(sut.uiState.value.showEditor).isFalse()
     }
+
+    // region decimals and the new fields
+
+    private val chocolate = FD(
+        id = 7, name = "Chocolate", portion = 100.0, carbs = 57.5, fat = 31.0, protein = 6.3, energy = 2252.0,
+        barcode = "3017620422003", image = "https://example.org/c.jpg", note = "for sport", fiber = 3.4, sugars = 56.3,
+        ids = IDs(nightscoutId = "c1")
+    )
+
+    @Test
+    fun `openEditor shows the decimals and the note of the food`() {
+        build(client = false)
+        sut.openEditor(chocolate)
+
+        val state = sut.uiState.value
+        assertThat(state.editorCarbs).isEqualTo("57.5")
+        assertThat(state.editorFat).isEqualTo("31")
+        assertThat(state.editorProtein).isEqualTo("6.3")
+        assertThat(state.editorEnergy).isEqualTo("2252")
+        assertThat(state.editorNote).isEqualTo("for sport")
+    }
+
+    @Test
+    fun `saving keeps decimals typed with a comma, the note, and the fields the editor does not show`() = runBlocking<Unit> {
+        whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Prepared(id = 7))
+        whenever(batchExecutor.commit(eq(7L), eq(Sources.Food), any(), any())).thenReturn(ActionProgress.Applied)
+        build(client = false)
+        runPending()
+        sut.openEditor(chocolate)
+        sut.updateEditorCarbs("14,8")
+        sut.updateEditorFat("")
+        sut.updateEditorNote("  half a bar  ")
+
+        sut.saveFood()
+        runPending()
+
+        val captor = argumentCaptor<List<BatchAction>>()
+        verify(batchExecutor).prepare(captor.capture(), eq(Sources.Food), eq("Edit Food"))
+        val save = captor.firstValue.single() as BatchAction.FoodSave
+        assertThat(save.carbs).isEqualTo(14.8)
+        assertThat(save.fat).isNull()
+        assertThat(save.protein).isEqualTo(6.3)
+        assertThat(save.note).isEqualTo("half a bar")
+        assertThat(save.barcode).isEqualTo("3017620422003")
+        assertThat(save.image).isEqualTo("https://example.org/c.jpg")
+        assertThat(save.fiber).isEqualTo(3.4)
+        assertThat(save.sugars).isEqualTo(56.3)
+        assertThat(save.newFieldsKnown).isTrue()
+    }
+
+    @Test
+    fun `the wizard gets whole grams`() {
+        assertThat(FoodValues.wizardCarbs(14.5)).isEqualTo(15)
+        assertThat(FoodValues.wizardCarbs(14.4)).isEqualTo(14)
+    }
+
+    @Test
+    fun `a value that is negative or not a number is not read`() {
+        assertThat(FoodValues.parse("-1")).isNull()
+        assertThat(FoodValues.parse("abc")).isNull()
+        assertThat(FoodValues.parse("")).isNull()
+        assertThat(FoodValues.parse(" 0,4 ")).isEqualTo(0.4)
+    }
+
+    // endregion
 }

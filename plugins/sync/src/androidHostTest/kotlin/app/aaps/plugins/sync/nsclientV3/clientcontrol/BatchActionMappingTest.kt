@@ -257,7 +257,7 @@ class BatchActionMappingTest {
         // The local id means nothing on the master: only the Nightscout id travels.
         val original = BatchAction.FoodSave(
             food = BatchAction.Remove.Ref(nsId = "f1", localId = 4L), name = "Apple", category = "Fruit", subCategory = null,
-            portion = 150.0, unit = "pcs", carbs = 14, fat = null, protein = 1, energy = 200
+            portion = 150.0, unit = "pcs", carbs = 14.0, fat = null, protein = 1.0, energy = 200.0
         )
 
         assertThat(original.toDto().toDomain()).isEqualTo(original.copy(food = BatchAction.Remove.Ref(nsId = "f1")))
@@ -266,11 +266,49 @@ class BatchActionMappingTest {
     @Test
     fun aNewFoodRoundTripsWithoutAReference() {
         val original = BatchAction.FoodSave(
-            food = null, name = "Pear", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 9,
-            fat = 0, protein = null, energy = null
+            food = null, name = "Pear", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 9.0,
+            fat = 0.0, protein = null, energy = null
         )
 
         assertThat(original.toDto().toDomain()).isEqualTo(original)
+    }
+
+    @Test
+    fun aFoodSaveKeepsItsDecimalsAndTheNewFields() {
+        val original = BatchAction.FoodSave(
+            food = null, name = "Chocolate", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 57.5,
+            fat = 31.0, protein = 6.3, energy = 2252.4, barcode = "3017620422003", note = "for sport", fiber = 3.4, sugars = 56.3,
+            image = "https://example.org/c.jpg"
+        )
+
+        assertThat(original.toDto().toDomain()).isEqualTo(original)
+    }
+
+    /** An older master does not know the decimal fields: it reads the rounded whole values. */
+    @Test
+    fun aFoodSaveStillSendsTheRoundedValuesForAnOlderMaster() {
+        val dto = BatchAction.FoodSave(
+            food = null, name = "Chocolate", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 57.5,
+            fat = null, protein = 6.3, energy = 2252.4
+        ).toDto()
+
+        assertThat(dto.carbs).isEqualTo(58)
+        assertThat(dto.fat).isNull()
+        assertThat(dto.protein).isEqualTo(6)
+        assertThat(dto.energy).isEqualTo(2252)
+    }
+
+    /** An older client sends the whole values only, and does not know the new fields. */
+    @Test
+    fun aFoodSaveFromAnOlderClientUsesTheWholeValuesAndKeepsTheNewFields() {
+        val dto = BatchActionDto(type = BatchActionDto.TYPE_FOOD_SAVE, foodName = "Apple", portion = 100.0, unit = "g", carbs = 12, protein = 1)
+
+        val food = dto.toDomain() as BatchAction.FoodSave
+
+        assertThat(food.carbs).isEqualTo(12.0)
+        assertThat(food.protein).isEqualTo(1.0)
+        assertThat(food.fat).isNull()
+        assertThat(food.newFieldsKnown).isFalse()
     }
 
     @Test

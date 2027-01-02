@@ -10,6 +10,7 @@ import app.aaps.core.objects.extensions.fromJsonObject
 import app.aaps.core.objects.extensions.toJsonObject
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlin.math.roundToInt
 
 /** Domain [BatchAction] → wire [BatchActionDto] (client send side). */
 internal fun BatchAction.toDto(): BatchActionDto = when (this) {
@@ -86,7 +87,9 @@ internal fun BatchAction.toDto(): BatchActionDto = when (this) {
     is BatchAction.FoodSave            -> BatchActionDto(
         type = BatchActionDto.TYPE_FOOD_SAVE, nsIds = listOfNotNull(food?.nsId),
         foodName = name, foodCategory = category, foodSubCategory = subCategory, portion = portion, unit = unit,
-        carbs = carbs, fat = fat, protein = protein, energy = energy
+        carbs = carbs.roundToInt(), fat = fat?.roundToInt(), protein = protein?.roundToInt(), energy = energy?.roundToInt(),
+        foodCarbs = carbs, foodFat = fat, foodProtein = protein, foodEnergy = energy,
+        foodFiber = fiber, foodSugars = sugars, foodBarcode = barcode, foodNote = note, foodImage = image
     )
 }
 
@@ -151,7 +154,11 @@ internal fun BatchActionDto.toDomain(): BatchAction? = when (type) {
         BatchAction.FoodSave(
             food = nsIds.firstOrNull()?.let { BatchAction.Remove.Ref(nsId = it) },
             name = name, category = foodCategory, subCategory = foodSubCategory, portion = portion, unit = unit ?: "g",
-            carbs = carbs, fat = fat, protein = protein, energy = energy
+            // An older client sends the whole values only.
+            carbs = foodCarbs ?: carbs.toDouble(), fat = foodFat ?: fat?.toDouble(), protein = foodProtein ?: protein?.toDouble(),
+            energy = foodEnergy ?: energy?.toDouble(),
+            barcode = foodBarcode, note = foodNote, fiber = foodFiber, sugars = foodSugars, image = foodImage,
+            newFieldsKnown = foodCarbs != null
         )
     }
 

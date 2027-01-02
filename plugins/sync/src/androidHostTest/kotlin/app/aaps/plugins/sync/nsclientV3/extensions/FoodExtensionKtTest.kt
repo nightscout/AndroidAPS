@@ -18,10 +18,10 @@ internal class FoodExtensionKtTest {
             category = "category",
             subCategory = "subcategory",
             portion = 2.0,
-            carbs = 20,
-            fat = 21,
-            protein = 22,
-            energy = 23,
+            carbs = 20.0,
+            fat = 21.0,
+            protein = 22.0,
+            energy = 23.0,
             unit = "g",
             gi = 25,
             ids = IDs(
@@ -37,7 +37,7 @@ internal class FoodExtensionKtTest {
     /** The Nightscout food editor, and a change from AAPS, write "" for no category. */
     @Test
     fun anEmptyCategoryIsNoCategory() {
-        val food = NSFood(date = 0L, identifier = "f1", isValid = true, name = "AAA", category = "", subCategory = " ", portion = 10.0, carbs = 5, unit = "g").toFood()
+        val food = NSFood(date = 0L, identifier = "f1", isValid = true, name = "AAA", category = "", subCategory = " ", portion = 10.0, carbs = 5.0, unit = "g").toFood()
 
         assertThat(food.category).isNull()
         assertThat(food.subCategory).isNull()
