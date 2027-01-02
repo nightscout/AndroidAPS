@@ -22,6 +22,7 @@
     <string name="pref_show_iob">Mostra IOB</string>
     <string name="pref_show_detailed_iob">Mostra IOB dettagliato</string>
     <string name="pref_show_cob">Mostra COB</string>
+    <string name="pref_show_carbs">Mostra Carboidrati</string>
     <string name="pref_show_delta">Mostra delta</string>
     <string name="pref_show_detailed_delta">Mostra delta dettagliato</string>
     <string name="pref_show_avgdelta">Mostra delta medio</string>
