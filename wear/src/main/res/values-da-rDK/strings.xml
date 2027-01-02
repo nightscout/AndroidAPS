@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS data er %1$s gammel! Tjek din sensor, xDrip+, NS, AAPS config eller lign.!</string>
     <string name="pref_vibrate_on_bolus">Vibrer ved bolus</string>
     <string name="units_short">IE</string>
-    <string name="pref_display_settings">Display</string>
     <string name="pref_graph_settings">Graf</string>
     <string name="pref_interface_settings">Interface</string>
     <string name="pref_tile_settings">Felter</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Vis Telefonbatteri</string>
     <string name="pref_show_rig_battery">Vis Rig-batteri</string>
     <string name="pref_show_basal_rate">Vis basalrate</string>
-    <string name="pref_show_temp_target">Vis midlertidigt mål</string>
-    <string name="pref_show_reservoir_level">Vis reservoirniveau</string>
     <string name="pref_show_loop_status">Vis Loop-status</string>
     <string name="pref_show_bg">Vis BG</string>
     <string name="pref_show_bgi">Vis BSI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 timer</string>
     <string name="pref_unicode_in_complications">Unicode i komplikationer</string>
     <string name="pref_version">Version:</string>
-    <string name="pref_moreWatchfaceSettings">Flere urskive indstillinger</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Se i urskivens konfiguration.</string>
     <string name="menu_tempt">Midl. mål</string>
     <string name="menu_tempt_long">Midlertidigt mål</string>
     <string name="menu_wizard">Beregner</string>
