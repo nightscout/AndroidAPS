@@ -22,6 +22,7 @@
     <string name="pref_show_iob">Vis IOB</string>
     <string name="pref_show_detailed_iob">Vis detaljert IOB</string>
     <string name="pref_show_cob">Vis COB</string>
+    <string name="pref_show_carbs">Vis karbo</string>
     <string name="pref_show_delta">Vis delta</string>
     <string name="pref_show_detailed_delta">Vis detaljert delta</string>
     <string name="pref_show_avgdelta">Vis gj.snittsdelta</string>
