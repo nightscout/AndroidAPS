@@ -57,6 +57,17 @@ enum class PushedFace(val id: String) {
 }
 
 /**
+ * Whether the settings menu of the watch has the row of the Custom watchface settings.
+ *
+ * A watch without Watch Face Push always has the row, as before. A watch with Watch Face Push has it only while
+ * the Custom watchface is the [selected] face. The Overview watchface and the Complications watchface read none
+ * of these settings, so the row did nothing for them. A watch that has Watch Face Push and still runs the
+ * code-based Custom watchface opens these settings with a long press on the face.
+ */
+internal fun customFaceSettingsInMenu(pushSupported: Boolean, selected: PushedFace): Boolean =
+    !pushSupported || selected == PushedFace.CWF
+
+/**
  * Installs and updates the embedded Watch Face Format faces through the Watch Face Push API. Only
  * available on Wear OS 6+ (API 36) — the watches that no longer support the code-based AAPS
  * watchfaces and therefore have no other way to get an AAPS face.
@@ -201,6 +212,18 @@ class WatchFacePushHelper(
         }
 
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= MIN_SDK && hasEmbeddedFace
+
+    /**
+     * Whether the Custom watchface is on this watch through Watch Face Push: the watch has Watch Face Push and
+     * the wearer chose the Custom watchface on the phone. The pushed face has no editor for the settings of
+     * the Custom watchface, so the AAPS menu is then the only way to them.
+     */
+    val customFaceIsPushed: Boolean
+        get() = isSupported() && selectedFace == PushedFace.CWF
+
+    /** Whether the settings menu of the watch has the row of the Custom watchface, see [customFaceSettingsInMenu] */
+    val offersCustomFaceSettings: Boolean
+        get() = customFaceSettingsInMenu(isSupported(), selectedFace)
 
     /**
      * Whether the selected face is currently installed in this app's Watch Face Push slot.
