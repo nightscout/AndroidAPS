@@ -1,20 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Medtronic (MDT) - Base -->
+    <string name="description_pump_medtronic">Comhtháthú pumpa do Medtronic. Tá gléas RileyLink agus samhail áirithe pumpa ag teastáil</string>
     <!-- MDT Configuration -->
+    <string name="medtronic_serial_number">Sraithuimhir an phumpa</string>
+    <string name="medtronic_pump_type">Cineál pumpa</string>
+    <string name="medtronic_pump_frequency">Minicíocht an phumpa</string>
+    <string name="medtronic_pump_bolus_delay">Moill roimh thús an bhólais (s)</string>
+    <string name="medtronic_pump_max_bolus">Bólas uasta ar an bpumpa (U)</string>
+    <string name="medtronic_pump_max_basal">Ráta boinn uasta ar an bpumpa (U/h)</string>
+    <string name="medtronic_custom_action_wake_and_tune">Dúisigh agus tiúin</string>
+    <string name="medtronic_custom_action_clear_bolus_block">Bain an bac ar bhólas</string>
+    <string name="medtronic_custom_action_reset_rileylink">Athshocraigh RileyLink</string>
+    <string name="medtronic_pump_battery_select">Cineál ceallra (Amharc cumhachta)</string>
+    <string name="medtronic_pump_battery_no">Gan roghnú (Amharc simplí)</string>
+    <string name="medtronic_pump_battery_alkaline">Alcaileach (Amharc leathnaithe)</string>
+    <string name="medtronic_pump_battery_lithium">Litiam (Amharc leathnaithe)</string>
+    <string name="medtronic_pump_battery_nizn">NiZn (Amharc leathnaithe)</string>
+    <string name="medtronic_pump_battery_nimh">NiMH (Amharc leathnaithe)</string>
     <!-- Pump type entries -->
+    <string name="medtronic_pump_type_unsupported">Eile (gan tacaíocht)</string>
     <string name="medtronic_pump_type_512">512</string>
     <string name="medtronic_pump_type_712">712</string>
     <string name="medtronic_pump_type_515">515</string>
     <string name="medtronic_pump_type_715">715</string>
     <string name="medtronic_pump_type_522">522</string>
     <string name="medtronic_pump_type_722">722</string>
+    <string name="medtronic_pump_type_523_24a">523 (Fw 2.4A nó níos ísle)</string>
+    <string name="medtronic_pump_type_723_24a">723 (Fw 2.4A nó níos ísle)</string>
+    <string name="medtronic_pump_type_554_eu">554 (EU Fw. &lt;= 2.6A)</string>
+    <string name="medtronic_pump_type_754_eu">754 (EU Fw. &lt;= 2.6A)</string>
+    <string name="medtronic_pump_type_554_ca">554 (CA Fw. &lt;= 2.7A)</string>
+    <string name="medtronic_pump_type_754_ca">754 (CA Fw. &lt;= 2.7A)</string>
     <!-- Bolus delay entries -->
     <string name="medtronic_bolus_delay_5s">5 s</string>
     <string name="medtronic_bolus_delay_10s">10 s</string>
     <string name="medtronic_bolus_delay_15s">15 s</string>
     <!-- MDT Fragment -->
+    <string name="rl_battery_label">Ceallra RileyLink</string>
     <!-- MDT Errors -->
+    <string name="medtronic_error_serial_invalid">Tá an tsraithuimhir neamhbhailí.</string>
+    <string name="medtronic_error_pump_type_not_set">Níl cineál an phumpa socraithe.</string>
+    <string name="medtronic_error_pump_type_invalid">Ní thacaítear leis an gcineál pumpa.</string>
+    <string name="medtronic_error_rileylink_address_invalid">Tá seoladh RileyLink neamhbhailí.</string>
+    <string name="medtronic_error_pump_type_set_differs_from_detected">Ní hionann an cineál pumpa a braitheadh agus an cineál atá cumraithe.</string>
+    <string name="medtronic_error_pump_basal_profiles_not_enabled">Níl an socrú do phróifílí/patrúin bhoinn cumasaithe ar an bpumpa. Cumasaigh ar an bpumpa é.</string>
+    <string name="medtronic_error_pump_incorrect_basal_profile_selected">Tá an phróifíl bhoinn atá socraithe ar an bpumpa mícheart (ní mór STD a bheith ann).</string>
+    <string name="medtronic_error_pump_wrong_tbr_type_set">Tá an cineál TBR atá socraithe ar an bpumpa mícheart (ní mór Absalóideach (Absolute) a bheith ann).</string>
+    <string name="medtronic_error_pump_wrong_max_bolus_set">Tá an bólas uasta atá socraithe ar an bpumpa mícheart (ní mór %1$.2f a bheith ann).</string>
+    <string name="medtronic_error_pump_wrong_max_basal_set">Tá an ráta boinn uasta atá socraithe ar an bpumpa mícheart (ní mór %1$.2f a bheith ann).</string>
+    <string name="medtronic_error_operation_not_possible_no_configuration">Ní féidir an oibríocht a dhéanamh.\n\n Ní mór duit an pumpa Medtronic a chumrú ar dtús, sular féidir leat an oibríocht seo a úsáid.</string>
     <string name="medtronic_error_pump_24h_time_change_requested">Iarradh athrú ama níos mó ná 24 h.</string>
     <!-- MDT History -->
     <!--    <string name="medtronic_history_group_basal">Basals</string>-->
@@ -24,9 +59,37 @@
     <!--    <string name="medtronic_history_group_unknown">Unknowns</string>-->
     <!--    <string name="medtronic_history_group_all">All</string>-->
     <!-- <string name="medtronic_cmd_profile_not_set">Remote Basal profile setting is not supported. Please modify Basal profile on your pump manually.</string> -->
+    <string name="medtronic_cmd_cancel_bolus_not_supported">Chuir tú an bólas ar ceal tar éis é a bheith socraithe ar an bpumpa cheana. Ní thacaíonn an pumpa Medtronic le cur ar ceal, mar sin ní mór duit é a chur ar ceal de láimh. Cuir an pumpa sa mhód Suspend (ar fionraí) agus ansin déan Resume (atosaigh), más mian leat fós é a chur ar ceal. Gheobhaidh an aip na hathruithe ag an gcéad nuashonrú eile (i níos lú ná 5 nóiméad).</string>
+    <string name="medtronic_cmd_cant_read_tbr">Níorbh fhéidir an TBR reatha a léamh.</string>
+    <string name="medtronic_cmd_cant_cancel_tbr_stop_op">Níorbh fhéidir an TBR reatha a chur ar ceal. Tá an oibríocht á stopadh.</string>
+    <string name="medtronic_cmd_set_profile_pattern_overflow">Theip ar shocrú na próifíle, mar tá an ráta boinn ró-ard sna patrúin seo: %1$s</string>
+    <string name="medtronic_cmd_bolus_could_not_be_delivered">Níorbh fhéidir an bólas a sheachadadh.</string>
+    <string name="medtronic_cmd_bolus_could_not_be_delivered_no_insulin">Níorbh fhéidir an bólas a sheachadadh, mar tá an méid insline atá ar fáil (%1$.2f) níos lú ná an bólas atá ag teastáil (%2$.2f).</string>
+    <string name="medtronic_cmd_tbr_could_not_be_delivered">Níorbh fhéidir an TBR a shocrú.</string>
+    <string name="medtronic_cmd_cant_cancel_tbr">Níorbh fhéidir an TBR reatha a chur ar ceal.</string>
+    <string name="medtronic_cmd_basal_profile_could_not_be_set">Níorbh fhéidir an phróifíl bhoinn a shocrú.</string>
+    <string name="medtronic_cmd_basal_profile_not_set_is_same">Tá an phróifíl bhoinn mar an gcéanna, mar sin ní shocrófar arís í.</string>
+    <string name="medtronic_cmd_desc_get_history">Stair á léamh - lch. %1$d (%2$d/16)</string>
+    <string name="medtronic_cmd_desc_get_history_request">Stair á léamh - lch. %1$d</string>
+    <string name="medtronic_cmd_desc_get_time">Léigh am an phumpa</string>
+    <string name="medtronic_cmd_desc_set_time">Socraigh am an phumpa</string>
+    <string name="medtronic_cmd_desc_get_battery_status">Léigh stádas an cheallra</string>
+    <string name="medtronic_cmd_desc_get_settings">Léigh na socruithe</string>
+    <string name="medtronic_cmd_desc_get_model">Léigh samhail an phumpa</string>
+    <string name="medtronic_cmd_desc_get_basal_profile">Léigh an phróifíl boinn</string>
+    <string name="medtronic_cmd_desc_set_basal_profile">Socraigh an phróifíl boinn</string>
+    <string name="medtronic_cmd_desc_get_tbr">Léigh an ráta boinn sealadach</string>
+    <string name="medtronic_cmd_desc_set_tbr">Socraigh ráta boinn sealadach</string>
+    <string name="medtronic_cmd_desc_cancel_tbr">Cuir an ráta boinn sealadach ar ceal</string>
+    <string name="medtronic_cmd_desc_set_bolus">Socraigh bólas</string>
+    <string name="medtronic_cmd_desc_get_remaining_insulin">Léigh an inslin atá fágtha</string>
     <string name="medtronic_pump_connected_now" comment="Displayed when pump was connected less than a minute ago">Anois</string>
     <string name="ago" comment="Time suffix, e.g. '5 min ago'">ó shin</string>
     <string name="medtronic_notification_check_time_date">Is gá clog an phumpa a nuashonrú</string>
     <!-- combo_notification_check_time_date -->
+    <string name="set_neutral_temps_title">Socraigh rátaí boinn sealadacha neodracha</string>
     <string name="set_neutral_temps_summary">Má tá sé seo cumasaithe, cuirfear ráta boinn sealadach ar ceal roimh dheireadh gach uaire. Is féidir leis an modh seo cabhrú le cosc a chur ar roinnt pumpaí bíp a dhéanamh nó creathadh ag tús gach uaire.</string>
+    <string name="invalid_history_data">Braitheadh sonraí neamhbhailí i stair an phumpa. Oscail tuairisc nua (issue) agus cuir na logaí léi.</string>
+    <string name="riley_statistics">Staitisticí RL</string>
+    <string name="clicked_refresh" comment="26 characters max for translation">Brúdh “Athnuaigh”</string>
 </resources>
