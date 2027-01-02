@@ -13,7 +13,6 @@
     <string name="msg_warning_old">بيانات AAPS قديمة منذ %1$s! تحقق من المستشعر، xDrip+، NS، تهيئة AAPS أو غير ذلك!</string>
     <string name="pref_vibrate_on_bolus">اهتزاز عند الجرعة</string>
     <string name="units_short">وحدة</string>
-    <string name="pref_display_settings">العرض</string>
     <string name="pref_graph_settings">الرسم البياني</string>
     <string name="pref_interface_settings">واجهة المستخدم</string>
     <string name="pref_tile_settings">البطاقات</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">إظهار بطارية الهاتف</string>
     <string name="pref_show_rig_battery">عرض بطارية جهاز الرفع (Rig)</string>
     <string name="pref_show_basal_rate">إظهار معدل الأنسولين القاعدي</string>
-    <string name="pref_show_temp_target">إظهار الهدف المؤقت</string>
-    <string name="pref_show_reservoir_level">إظهار مستوى الخزان</string>
     <string name="pref_show_loop_status">عرض حالة الحلقة</string>
     <string name="pref_show_bg">عرض سكر الدم</string>
     <string name="pref_show_bgi">عرض تأثير سكر الدم (BGI)</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 ساعات</string>
     <string name="pref_unicode_in_complications">رموز Unicode في عناصر واجهة الساعة</string>
     <string name="pref_version">الإصدار:</string>
-    <string name="pref_moreWatchfaceSettings">المزيد من إعدادات واجهة الساعة الذكية</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">يرجى التحقق من إعدادات واجهة الساعة.</string>
     <string name="menu_tempt">الهدف المؤقت</string>
     <string name="menu_tempt_long">الهدف المؤقت</string>
     <string name="menu_wizard">الحاسبة</string>
