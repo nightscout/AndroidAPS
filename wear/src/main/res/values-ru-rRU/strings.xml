@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Данные AAPS отстают на %1$s! Проверьте сенсор, xDrip+, NS, конфигурацию AAPS, другое!</string>
     <string name="pref_vibrate_on_bolus">Вибрировать при болюсе</string>
     <string name="units_short">ед</string>
-    <string name="pref_display_settings">Экран</string>
     <string name="pref_graph_settings">График</string>
     <string name="pref_interface_settings">Интерфейс</string>
     <string name="pref_tile_settings">Карточки</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Отображать заряд батареи телефона</string>
     <string name="pref_show_rig_battery">Отображать заряд батареи системы</string>
     <string name="pref_show_basal_rate">Отображать БС</string>
-    <string name="pref_show_temp_target">Показывать временную цель</string>
-    <string name="pref_show_reservoir_level">Показывать уровень резервуара</string>
     <string name="pref_show_loop_status">Отображать состояние цикла</string>
     <string name="pref_show_bg">Отображать ГК</string>
     <string name="pref_show_bgi">Отображать ГКИ (BGI)</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 часов</string>
     <string name="pref_unicode_in_complications">Юникод в дополнениях</string>
     <string name="pref_version">Версия:</string>
-    <string name="pref_moreWatchfaceSettings">Еще настройки циферблатов</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Смотрите конфигурацию циферблата.</string>
     <string name="menu_tempt">ВЦ</string>
     <string name="menu_tempt_long">Временная цель</string>
     <string name="menu_wizard">Калькулятор</string>
