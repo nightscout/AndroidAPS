@@ -118,6 +118,8 @@ google_drive_refresh_token|StringNonKey|true
 google_drive_storage_type|StringNonKey|true
 gradually_increase_notification_volume|BooleanKey|true
 half_basal_exercise_target|IntKey|true
+health_connect_glucose_value_last_sync|HealthConnectLongKey|false
+health_connect_started_at|HealthConnectLongKey|false
 high_mark|UnitDoubleKey|true
 high_temptarget_raises_sensitivity|BooleanKey|true
 higher_ISFrange_weight|DoubleKey|true

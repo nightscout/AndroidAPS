@@ -347,4 +347,20 @@
     <string name="permission_sms_title">SMS</string>
     <string name="permission_sms_description">Application needs SMS permission for remote control via text messages</string>
 
+    <!-- Health Connect -->
+    <string name="health_connect" comment="Name of the Android system part and app from Google. Keep the name that it has in your language.">Health Connect</string>
+    <string name="health_connect_description">Writes glucose values to Health Connect, so other apps on this phone can use them</string>
+    <string name="health_connect_unavailable">Health Connect is not available on this phone. Before Android 14 it is an app of its own that must be installed and up to date.</string>
+    <string name="health_connect_no_permission">AAPS is not allowed to write glucose values to Health Connect yet.</string>
+    <string name="health_connect_ready">AAPS is allowed to write glucose values to Health Connect.</string>
+    <string name="health_connect_failed">The last glucose value could not be written to Health Connect. AAPS tries again with the next value.</string>
+    <string name="health_connect_last_value" comment="Label. After it comes the date and time of the newest glucose value that was written to Health Connect.">Last value written</string>
+    <string name="health_connect_allow" comment="Button. Opens the permission question of Android.">Allow</string>
+    <string name="health_connect_open">Open Health Connect</string>
+    <string name="health_connect_info_title">Glucose values in Health Connect</string>
+    <string name="health_connect_info_what">AAPS writes the glucose values that it stores to Health Connect, from the time you turn this on. When a value is removed in AAPS, it is removed there too. AAPS does not read anything from Health Connect.</string>
+    <string name="health_connect_info_who">Other apps can read these values only when you allow it in Health Connect.</string>
+    <string name="health_connect_info_twice">Some CGM apps write their values to Health Connect themselves. Then you see each value twice. In that case turn it off in one of the two apps.</string>
+    <string name="health_connect_info_off">To stop, turn off Health Connect in AAPS under Configuration, Communication, or take away the permission in Health Connect. Values that are already there stay until you delete them in Health Connect.</string>
+
 </resources>
