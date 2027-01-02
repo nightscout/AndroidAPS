@@ -58,7 +58,7 @@ abstract class PumpStatus(var pumpType: PumpModel) {
     var iob: String? = null
 
     // basal profile
-    var basalsByHour: DoubleArray? = null
+    open var basalsByHour: DoubleArray? = null
     var activeProfileName = "1"
 
     // TDD
@@ -66,7 +66,7 @@ abstract class PumpStatus(var pumpType: PumpModel) {
     var maxDailyTotalUnits: String? = null
 
     // temp basal
-    var currentTempBasal: TempBasalPair? = null
+    open var currentTempBasal: TempBasalPair? = null
         set(value) {
             if (value != null) {
                 if (value.start == null) {
@@ -84,9 +84,6 @@ abstract class PumpStatus(var pumpType: PumpModel) {
 
     var currentTempBasalEstimatedEnd: Long? = null
     var tempBasalLegacyMode = false
-
-    // time
-    var pumpTime: PumpTimeDifferenceDto? = null
 
     // TODO refactor to use TempBasalPair - remove this
     var tempBasalStart: Long? = null

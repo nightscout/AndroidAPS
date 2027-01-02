@@ -324,6 +324,9 @@ abstract class PumpPluginAbstract protected constructor(
         rxBus.send(EventCustomActionsChanged())
     }
 
+    /** What a driver does once a minute besides the status reads, see [startRefreshOfPumpCommands]. */
+    protected open fun doCustomScheduledActions() {}
+
     override fun model(): PumpModel = pumpType
     override fun canHandleDST(): Boolean = pumpDriverConfigurationInternal.canHandleDST
 
@@ -375,6 +378,7 @@ abstract class PumpPluginAbstract protected constructor(
                         val statusRefresh = workWithStatusRefresh(PumpDataRefreshAction.GetData, null, null)
                         if (doWeHaveAnyStatusNeededRefereshing(statusRefresh) && !commandQueue.statusInQueue())
                             commandQueue.readStatus("Scheduled Status Refresh")
+                        doCustomScheduledActions()
                     }
                 } catch (e: CancellationException) {
                     throw e

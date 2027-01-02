@@ -317,6 +317,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   instead and AAPS stores none. A pump-specific test that wants a temp basal asks a rate above it.
 - A driver may wait a fixed time after a write: the Diaconn G8 waits 30 s after a basal write. The pairing writes the
   profile, so give such a pump a longer pairing limit, and expect each profile step to take that long.
+- A pump screen can disable its buttons while the queue has the link, also the 5 s it keeps the link after its last
+  command. A tap in that time does nothing, and the test then waits 30 s for a screen that never opens. In a screen test
+  wait until the button is enabled, as `TandemScreens.awaitEnabled` does. `awaitQueueIdle` is not enough.
 - A pump with a vendor cloud (the Diaconn G8 sends its log there): an emulated pump must never reach it. The driver skips
   the cloud while it is emulated, the emulated serial is random and not a real pump's, and the adapter turns the cloud
   setting off. One run with a copied real serial once asked the real cloud for that pump's log.
@@ -354,6 +357,12 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
   answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
   before the new pairing.
+- A driver may keep its link open by design: the Tandem driver keeps its pumpX2 link. Its adapter sets
+  `keepsLinkOpen = true`, and `checkLinkClosed` then checks nothing. Do not `@Ignore` the tests that check the link: seven
+  shared tests call it (`fullRun` among them, which is not `open`), and they test much more than the link.
+- A pump that only another app can stop, and only while AAPS does not run (a Tandem Mobi with ControlX2): skip the
+  shared `aSuspendOnThePumpIsRecorded` and test the stop in `switchPumpAwayAndBack { ... }`, whose `whileAway` step runs
+  while the driver is stopped. The emulator's `suspendOnPump` then returns false while a link is up.
 - A driver rule that compares times (`SystemClock.elapsedRealtime()`) cannot be tested on the JVM: the Android stub
   gives 0 there, so every time is the same and a `<=` is always true. The Dash driver takes a status answer that came
   after a command was made as the answer about that command. A status read put between "made" and "sent" broke that
