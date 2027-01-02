@@ -17,7 +17,8 @@ import app.aaps.database.entities.interfaces.TraceableDBEntry
     )],
     indices = [
         Index("nightscoutId"),
-        Index("referenceId")
+        Index("referenceId"),
+        Index("barcode")
     ]
 )
 data class Food(
@@ -37,12 +38,17 @@ data class Food(
     // means 250ml of juice has 12g of carbs
 
     var portion: Double, // common portion in "units"
-    var carbs: Int, // in grams
-    var fat: Int? = null, // in grams
-    var protein: Int? = null, // in grams
-    var energy: Int? = null, // in kJ
+    var carbs: Double, // in grams
+    var fat: Double? = null, // in grams
+    var protein: Double? = null, // in grams
+    var energy: Double? = null, // in kJ
     var unit: String = "g",
-    var gi: Int? = null // not used yet
+    var gi: Int? = null, // not used yet
+    // Added in database version 37. They go to Nightscout like the other fields.
+    var barcode: String? = null, // barcode of the product, when imported from Open Food Facts
+    var image: String? = null, // web address (URL) of the picture of the product, from Open Food Facts
+    var note: String? = null, // free text written by the user
+    var fiber: Double? = null // in grams, as written on the package
 
 ) : TraceableDBEntry {
 
@@ -57,6 +63,10 @@ data class Food(
         if (name != other.name) return false
         if (category != other.category) return false
         if (subCategory != other.subCategory) return false
+        if (barcode != other.barcode) return false
+        if (image != other.image) return false
+        if (note != other.note) return false
+        if (fiber != other.fiber) return false
         return unit == other.unit
     }
 
@@ -72,6 +82,10 @@ data class Food(
         energy = other.energy
         unit = other.unit
         gi = other.gi
+        barcode = other.barcode
+        image = other.image
+        note = other.note
+        fiber = other.fiber
         interfaceIDs.nightscoutId = other.interfaceIDs.nightscoutId
     }
 }

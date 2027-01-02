@@ -520,7 +520,7 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
 
     @Test
     fun processChangedFoodsAddsANewFoodTest() = runTest {
-        foodToSync(FD(id = 6, name = "Apple", portion = 100.0, carbs = 12))
+        foodToSync(FD(id = 6, name = "Apple", portion = 100.0, carbs = 12.0))
         whenever(nsClientV3Plugin.nsAdd(eq("food"), any<DataSyncSelector.PairFood>(), any(), anyOrNull())).thenReturn(true)
 
         sut.processChangedFoods()
@@ -532,8 +532,8 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
     /** A change of a food already in Nightscout, and a removal, are both sent as an update of that food. */
     @Test
     fun processChangedFoodsUpdatesAFoodWithANightscoutIdTest() = runTest {
-        val loaded = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, ids = IDs(nightscoutId = "f1"))
-        val changed = FD(id = 6, name = "Apple", portion = 100.0, carbs = 14, isValid = false, ids = IDs(nightscoutId = "f1"))
+        val loaded = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12.0, ids = IDs(nightscoutId = "f1"))
+        val changed = FD(id = 6, name = "Apple", portion = 100.0, carbs = 14.0, isValid = false, ids = IDs(nightscoutId = "f1"))
         foodToSync(loaded)
         whenever(persistenceLayer.getNextSyncElementFood(5L)).thenReturn(Pair(loaded, changed))
         whenever(nsClientV3Plugin.nsUpdate(eq("food"), any<DataSyncSelector.PairFood>(), any(), anyOrNull())).thenReturn(true)
@@ -547,7 +547,7 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
     /** A food removed before it reached Nightscout has nothing to remove there: nothing is sent, the queue moves on. */
     @Test
     fun processChangedFoodsSkipsAFoodRemovedBeforeUploadTest() = runTest {
-        foodToSync(FD(id = 6, name = "Apple", portion = 100.0, carbs = 12, isValid = false))
+        foodToSync(FD(id = 6, name = "Apple", portion = 100.0, carbs = 12.0, isValid = false))
 
         sut.processChangedFoods()
 
