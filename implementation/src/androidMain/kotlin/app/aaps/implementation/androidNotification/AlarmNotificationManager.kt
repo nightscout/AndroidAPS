@@ -137,14 +137,6 @@ class AlarmNotificationManager(
 
         /** Base of the ids of [postAlert] and [postChime]: above the sound alarms, whose keys stay far below 100 000. */
         const val ALERT_ID_OFFSET = 300_000
-
-        private val SOUND_NAMES: Map<AlarmSound, String> = mapOf(
-            AlarmSound.ALARM to "alarm",
-            AlarmSound.BOLUS_ERROR to "boluserror",
-            AlarmSound.ERROR to "error",
-            AlarmSound.URGENT_ALARM to "urgentalarm",
-            AlarmSound.EAT_REMINDER to "eatreminder"
-        )
     }
 
     private val mgr: NotificationManager
@@ -215,53 +207,45 @@ class AlarmNotificationManager(
         // [postChime] is what uses these now - the one sound of a WARNING alert. A ringing alarm does not: its
         // audio is the looping, ramping [AlarmSoundPlayer], and a channel sound on top of it would be two sounds
         // for one alarm. They all vibrate with the urgent pattern.
-        for (sound in AlarmSound.entries) {
-            val displayName = rh.gs(sound.title)
-            val uri: Uri = Uri.parse("android.resource://${context.packageName}/${sound.rawRes}")
-
-            val alarmAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            mgr.createNotificationChannel(
-                NotificationChannel(
-                    channelIdForSound(sound, overrideDnd = true),
-                    context.getString(R.string.alarm_channel_override_dnd, displayName),
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    setSound(uri, alarmAttrs)
-                    enableVibration(true)
-                    vibrationPattern = VIBRATION_URGENT
-                    group = GROUP_ID
-                }
-            )
-
-            val notifyAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            // IMPORTANCE_HIGH gives heads-up popup behavior regardless of DND choice — silent mode
-            // is enforced by USAGE_NOTIFICATION at the audio layer, not by channel importance.
-            // For medical alarms we always want heads-up visibility.
-            mgr.createNotificationChannel(
-                NotificationChannel(
-                    channelIdForSound(sound, overrideDnd = false),
-                    context.getString(R.string.alarm_channel_respects_dnd, displayName),
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    setSound(uri, notifyAttrs)
-                    enableVibration(true)
-                    vibrationPattern = VIBRATION_URGENT
-                    group = GROUP_ID
-                }
-            )
+        //
+        // Only for the general sounds. A BG alarm sound gets its channel at its first chime ([postChime]): made here, the
+        // 30 of them would put 60 more channels in the notification settings of the phone.
+        AlarmSound.general.forEach { sound ->
+            createSoundChannel(sound, overrideDnd = true)
+            createSoundChannel(sound, overrideDnd = false)
         }
     }
 
+    /** Safe to call again: Android keeps an existing channel, with what the user changed on it. */
+    private fun createSoundChannel(sound: AlarmSound, overrideDnd: Boolean) {
+        val attributes = AudioAttributes.Builder()
+            .setUsage(if (overrideDnd) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        // IMPORTANCE_HIGH gives heads-up popup behavior regardless of DND choice — silent mode
+        // is enforced by USAGE_NOTIFICATION at the audio layer, not by channel importance.
+        // For medical alarms we always want heads-up visibility.
+        mgr.createNotificationChannel(
+            NotificationChannel(
+                channelIdForSound(sound, overrideDnd),
+                context.getString(if (overrideDnd) R.string.alarm_channel_override_dnd else R.string.alarm_channel_respects_dnd, channelName(sound)),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                setSound(Uri.parse("android.resource://${context.packageName}/${sound.rawRes}"), attributes)
+                enableVibration(true)
+                vibrationPattern = VIBRATION_URGENT
+                group = GROUP_ID
+            }
+        )
+    }
+
+    private fun channelName(sound: AlarmSound): String =
+        sound.bg?.let { context.getString(R.string.alarm_channel_bg_sound, rh.gs(it.alarm.title), rh.gs(it.theme.title), rh.gs(it.variant.title)) }
+            ?: rh.gs(sound.title)
+
     private fun channelIdForSound(sound: AlarmSound, overrideDnd: Boolean): String {
-        val name = SOUND_NAMES[sound] ?: "error"
         val suffix = if (overrideDnd) "alarm" else "notify"
-        return "$CHANNEL_PREFIX${name}_$suffix"
+        return "$CHANNEL_PREFIX${sound.baseName}_$suffix"
     }
 
 
@@ -404,7 +388,10 @@ class AlarmNotificationManager(
         val ringtonePlayed = !quiet && ringtoneUri != null && playRingtoneOnce(ringtoneUri, overrideDnd)
         val channelId =
             if (quiet || ringtonePlayed) CHANNEL_SILENT
-            else channelIdForSound(sound, overrideDnd)
+            else {
+                if (sound.bg != null) createSoundChannel(sound, overrideDnd)
+                channelIdForSound(sound, overrideDnd)
+            }
         notifyAlert(alertKey, alertBuilder(notification, channelId, critical = false).build(), "chime: ${notification.title}")
         return channelId
     }

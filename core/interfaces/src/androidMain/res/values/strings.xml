@@ -214,6 +214,13 @@
     <string name="alarm_channel_error">General error</string>
     <string name="alarm_channel_urgent">Urgent alarm</string>
     <string name="alarm_channel_eat_reminder">Time to eat</string>
+    <!-- The sounds made for the BG alarms: the theme is a line in the sound menu, mild, medium and harsh are buttons below it -->
+    <string name="bg_sound_acoustic" comment="Name of a set of alarm sounds with the tone of real instruments">Acoustic</string>
+    <string name="bg_sound_electronic" comment="Name of a set of alarm sounds with electronic tones">Electronic</string>
+    <string name="bg_sound_voice" comment="Name of a set of alarm sounds: a voice says the alarm in English">Voice</string>
+    <string name="bg_sound_mild" comment="Button: the mildest of three versions of an alarm sound (mild, medium, harsh)">Mild</string>
+    <string name="bg_sound_medium" comment="Button: the middle one of three versions of an alarm sound (mild, medium, harsh)">Medium</string>
+    <string name="bg_sound_harsh" comment="Button: the most urgent of three versions of an alarm sound (mild, medium, harsh)">Harsh</string>
     <string name="alert_kind_bg_persistent_high" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose high for a long time and not coming down">Persistent high</string>
     <string name="alert_kind_bg_falling_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going down quickly">Falling fast</string>
     <string name="alert_kind_bg_rising_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going up quickly">Rising fast</string>

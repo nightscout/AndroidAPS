@@ -45,6 +45,7 @@
     <!--    Notification channels, shown in the Android settings-->
     <string name="alarm_channel_group">AAPS alarms</string>
     <string name="alarm_channel_override_dnd" comment="%1$s=alarm channel name. Example: Urgent alarm (override Do Not Disturb)">%1$s (override Do Not Disturb)</string>
+    <string name="alarm_channel_bg_sound" comment="Name of an alarm channel for a glucose alarm sound. %1$s=the alarm, %2$s=the set of sounds, %3$s=its version. Example: Low: Acoustic, Medium">%1$s: %2$s, %3$s</string>
     <string name="alarm_channel_respects_dnd" comment="%1$s=alarm channel name. Example: Urgent alarm (respects Do Not Disturb)">%1$s (respects Do Not Disturb)</string>
     <string name="alarm_channel_silent_urgent">Urgent alarm (volume-ramp mode)</string>
     <string name="alarm_channel_silent">Alarm (volume-ramp mode)</string>

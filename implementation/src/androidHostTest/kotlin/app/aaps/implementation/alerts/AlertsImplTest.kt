@@ -2280,6 +2280,28 @@ class AlertsImplTest : TestBase() {
         assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
     }
 
+    // ---- the BG alarm sounds ------------------------------------------------------------------------
+
+    @Test
+    fun `a BG sound chosen for the lows survives a restart and rings`() {
+        sut.setSound(AlertGroup.BG_LOWS, AlertSound.Bundled(AlarmSound.BG_LOW_ACOUSTIC_MEDIUM))
+        assertThat(newAlerts().sounds.value).containsExactly(AlertGroup.BG_LOWS.id, AlertSound.Bundled(AlarmSound.BG_LOW_ACOUSTIC_MEDIUM))
+
+        sut.raise(bgLow())
+
+        assertThat(card().sound).isEqualTo(AlarmSound.BG_LOW_ACOUSTIC_MEDIUM)
+    }
+
+    /** "Low" would be wrong: glucose falls fast, it is not low. */
+    @Test
+    fun `a voice chosen for the lows says falling fast when that rings`() {
+        sut.setSound(AlertGroup.BG_LOWS, AlertSound.Bundled(AlarmSound.BG_LOW_VOICE_AMY))
+
+        sut.raise(bg(BgAlert.FALLING_FAST, lowStage))
+
+        assertThat(card().sound).isEqualTo(AlarmSound.BG_FALLING_FAST_VOICE_AMY)
+    }
+
     // ---- a phone ringtone (step 2e-2) ---------------------------------------------------------------
 
     private val ringtone = AlertSound.Ringtone("content://media/internal/audio/media/42", "Beep")

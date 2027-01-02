@@ -572,8 +572,14 @@ of its own: `ClientTokenNotice`, when the Nightscout token of a client does not 
   `AlertSound.Ringtone` with its uri and name). The alarm player plays it and falls back to the alert's own sound
   when it cannot be opened or fails while playing (deleted, or a file in the phone's storage the app may not read):
   an alarm is never silent. A WARNING plays it once, at most 5 seconds, with its notification on the silent channel
-  (a channel's sound is fixed when it is made). iOS has no picker. Still to come: distinct low and high sounds once
-  the files are supplied (decided: no generated tones).
+  (a channel's sound is fixed when it is made). iOS has no picker.
+- **The BG alarm sounds of Trio** (decided 2026-12-27; credits in `ACKNOWLEDGEMENTS.md`). Urgent low, Lows and Highs
+  also offer three themes: Acoustic, Electronic and Voice. Each theme is one line in the menu. Its variants (mild,
+  medium and harsh, or the voices Amy and Bryce) are buttons below the menu. Trio has a separate window for this. The
+  other tones of Trio are left out. The level of the files is the level of Trio, which is lower than that of the other
+  AAPS sounds. A row plays one tone for all its alarms, but Voice plays the words of the alarm that rings
+  (`AlarmSound.forKind`), because "low" is wrong for Falling fast. Persistent high uses the voice of High. On Android a
+  BG sound gets its channel at its first chime, so the settings of the phone do not list 60 channels.
 
 #### Between the phones
 
