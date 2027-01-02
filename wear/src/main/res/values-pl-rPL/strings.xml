@@ -13,7 +13,6 @@
     <string name="msg_warning_old">Dane z AAPS są %1$s stare! Sprawdź swój sensor, xDrip+, NS, konfigurację AAPS i inne ustawienia!</string>
     <string name="pref_vibrate_on_bolus">Wibruj przy Bolusie</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">Wyświetlacz</string>
     <string name="pref_graph_settings">Wykres</string>
     <string name="pref_interface_settings">Interfejs</string>
     <string name="pref_tile_settings">Kafelki</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">Pokaż baterię telefonu</string>
     <string name="pref_show_rig_battery">Pokaż baterię zestawu</string>
     <string name="pref_show_basal_rate">Pokaż Bazę</string>
-    <string name="pref_show_temp_target">Pokaż Cel Tymczasowy</string>
-    <string name="pref_show_reservoir_level">Pokaż poziom zbiornika</string>
     <string name="pref_show_loop_status">Pokaż Status Pętli</string>
     <string name="pref_show_bg">Pokaż glikemię</string>
     <string name="pref_show_bgi">Pokaż BGI</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6 godzin</string>
     <string name="pref_unicode_in_complications">Unicode w Komplikacjach</string>
     <string name="pref_version">Wersja:</string>
-    <string name="pref_moreWatchfaceSettings">Więcej ustawień zegarka</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">Proszę, zajrzyj do konfiguracji zegarka.</string>
     <string name="menu_tempt">CelTymcz.</string>
     <string name="menu_tempt_long">Cel Tymczasowy</string>
     <string name="menu_wizard">Kalkulator</string>
