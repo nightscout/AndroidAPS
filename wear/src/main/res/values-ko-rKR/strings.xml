@@ -13,7 +13,6 @@
     <string name="msg_warning_old">AAPS 데이터가 %1$s 오래되었습니다! 센서, xDrip+, NS, AAPS 설정 등을 확인하십시오!</string>
     <string name="pref_vibrate_on_bolus">볼러스 시 진동</string>
     <string name="units_short">U</string>
-    <string name="pref_display_settings">화면</string>
     <string name="pref_graph_settings">그래프</string>
     <string name="pref_interface_settings">인터페이스</string>
     <string name="pref_tile_settings">타일</string>
@@ -29,8 +28,6 @@
     <string name="pref_show_phone_battery">휴대폰 배터리 표시</string>
     <string name="pref_show_rig_battery">리그 배터리 표시</string>
     <string name="pref_show_basal_rate">기저 주입량 표시</string>
-    <string name="pref_show_temp_target">임시 목표 표시</string>
-    <string name="pref_show_reservoir_level">레저버 잔량 표시</string>
     <string name="pref_show_loop_status">루프 상태 표시</string>
     <string name="pref_show_bg">혈당 표시</string>
     <string name="pref_show_bgi">BGI 표시하기</string>
@@ -70,8 +67,6 @@
     <string name="duration_6_hours">6시간</string>
     <string name="pref_unicode_in_complications">컴플리케이션에서 유니코드 사용</string>
     <string name="pref_version">버전:</string>
-    <string name="pref_moreWatchfaceSettings">워치 페이스 설정 더 보기</string>
-    <string name="pref_lookInYourWatchfaceConfiguration">워치 페이스 설정을 확인하십시오.</string>
     <string name="menu_tempt">임시 목표</string>
     <string name="menu_tempt_long">임시 목표</string>
     <string name="menu_wizard">계산기</string>
