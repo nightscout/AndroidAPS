@@ -77,6 +77,7 @@ import app.aaps.wear.tile.TempTargetTileService
 import app.aaps.wear.tile.UserActionTileService
 import app.aaps.wear.watchfaces.PushedFace
 import app.aaps.wear.watchfaces.WatchFacePushHelper
+import app.aaps.wear.watchfaces.utils.WatchfaceViewAdapter.Companion.SelectedWatchFace
 import com.google.android.gms.wearable.WearableListenerService
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -267,13 +268,16 @@ class DataHandlerWear(
         onEvent<EventData.AlarmStopped> { phoneAlarmWatch.clear() }
         onEvent<EventData.OpenLoopRequest> { handleOpenLoopRequest(it) }
         onEvent<EventData.OpenSettings> {
-            // The Display screen holds the settings of the code-based faces. With a built-in face
-            // installed through Watch Face Push nothing there is the wearer's, so the phone's
-            // button opens the main settings menu instead, from which every screen is reachable
-            val target =
-                if (watchFacePushHelper.isSupported() && watchFacePushHelper.selectedFace != PushedFace.CWF) PreferenceMenuActivity::class.java
-                else WatchfaceConfigurationActivity::class.java
-            context.startActivity(Intent(context, target).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            // The phone's button. With the Custom watch face installed through Watch Face Push it
+            // opens the settings of that face: the switches for what the dial shows are there.
+            // Else it opens the main settings menu, from which every screen is reachable. A watch
+            // that runs a code-based face opens the settings of that face with a long press on it.
+            val intent =
+                if (watchFacePushHelper.isSupported() && watchFacePushHelper.selectedFace == PushedFace.CWF)
+                    Intent(context, WatchfaceConfigurationActivity::class.java)
+                        .putExtra(context.getString(R.string.key_selected_watchface), SelectedWatchFace.CUSTOM.ordinal)
+                else Intent(context, PreferenceMenuActivity::class.java)
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         onEvent<EventData.ActionProfileSwitchOpenActivity> { event ->
             // New data for the picker that is open. The picker takes it from the bus itself. A second picker here

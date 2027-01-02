@@ -2,18 +2,28 @@ package app.aaps.wear.interaction.activities
 
 import androidx.compose.ui.graphics.Color
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.wear.R
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /**
  * Tests for the pure top-level helper functions in BgGraphRenderer.kt:
  * [bgColor], [formatTtDuration], [ageColor], [smbSizeFactor], [bolusSizeFactor], [carbsSizeFactor],
- * [interpolatedSgvAt], [markerAnchorTime] and [bgAxisTop].
+ * [interpolatedSgvAt], [markerAnchorTime], [bgAxisTop], [basalBandTop], [basalSteps], [basalsAheadAt],
+ * [tempsAheadAt] and [bgGraphSettings].
  *
  * These are `internal`, so the test lives in the same package to reach them and the module's
  * own color constants ([BgLowColor], [BgHighColor], [BgInRangeColor]). They take only Long/String
- * and return an [androidx.compose.ui.graphics.Color] value class, so no mocks, context or logger
- * are required. The graph-drawing extension `DrawScope.renderBgGraph` needs a Canvas and is not
+ * and return an [androidx.compose.ui.graphics.Color] value class, so no context or logger is
+ * required. Only [bgGraphSettings] reads the watch's settings, so its tests use a mocked [SP].
+ * The graph-drawing extension `DrawScope.renderBgGraph` needs a Canvas and is not
  * unit-testable, so it is intentionally excluded here.
  */
 internal class BgGraphRendererFunctionsTest {
@@ -318,5 +328,195 @@ internal class BgGraphRendererFunctionsTest {
 
     @Test fun bgAxisTopNeverGoesBelowTheRealDataForALowPrediction() {
         assertThat(bgAxisTop(actualMax = 250f, predMax = 60f, high = 180f)).isEqualTo(250f + margin)
+    }
+
+    // --- basalBandTop --------------------------------------------------------
+
+    @Test fun basalBandTopIsAFixedShareOfTheWayFromTheBottomLineToTheLowMark() {
+        // Low mark 70 mg/dl (3.9 mmol/L), bottom line 40: the band ends at 40 + 0.85 * 30 = 65.5
+        assertThat(basalBandTop(maxBasalRate = 1.2, low = 70f)).isWithin(0.001f).of(65.5f)
+        // The rate does not change the top: the highest rate in the window always reaches it
+        assertThat(basalBandTop(maxBasalRate = 3.0, low = 70f)).isWithin(0.001f).of(65.5f)
+    }
+
+    @Test fun basalBandTopStaysBetweenTheBottomLineAndTheLowMark() {
+        for (low in listOf(60f, 70f, 80f, 100f)) {
+            val top = basalBandTop(maxBasalRate = 1.2, low = low)
+
+            assertThat(top).isGreaterThan(AXIS_BOTTOM_MGDL)
+            assertThat(top).isLessThan(low)
+        }
+    }
+
+    @Test fun basalBandTopIsZeroWithoutBasalOrWithoutALowMark() {
+        // Both switches off, or a phone that sends no basal
+        assertThat(basalBandTop(maxBasalRate = 0.0, low = 70f)).isEqualTo(0f)
+        // No BG data from the phone yet
+        assertThat(basalBandTop(maxBasalRate = 1.2, low = 0f)).isEqualTo(0f)
+        // A low mark on the bottom line leaves no room for a band
+        assertThat(basalBandTop(maxBasalRate = 1.2, low = AXIS_BOTTOM_MGDL)).isEqualTo(0f)
+    }
+
+    // --- basalSteps ----------------------------------------------------------
+
+    private val hour = 3_600_000L
+
+    private fun basal(start: Long, end: Long, rate: Double) = EventData.TreatmentData.Basal(start, end, rate)
+    private fun temp(start: Long, end: Long, rate: Double) = EventData.TreatmentData.TempBasal(start, 0.0, end, 0.0, rate)
+
+    @Test fun basalStepsFollowTheProfileSegmentsWithoutTemps() {
+        val basals = listOf(basal(0, hour, 1.0), basal(hour, 2 * hour, 0.8))
+
+        assertThat(basalSteps(basals, emptyList(), 0, 2 * hour)).containsExactly(
+            BasalStep(0, hour, 1.0), BasalStep(hour, 2 * hour, 0.8)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsTakeTheTempRateWhereOneRuns() {
+        val basals = listOf(basal(0, 2 * hour, 1.0))
+        val temps = listOf(temp(hour / 2, hour, 2.5))
+
+        assertThat(basalSteps(basals, temps, 0, 2 * hour)).containsExactly(
+            BasalStep(0, hour / 2, 1.0), BasalStep(hour / 2, hour, 2.5), BasalStep(hour, 2 * hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsKeepAZeroTempAsAStep() {
+        val basals = listOf(basal(0, hour, 1.0))
+        val temps = listOf(temp(0, hour / 2, 0.0))
+
+        assertThat(basalSteps(basals, temps, 0, hour)).containsExactly(
+            BasalStep(0, hour / 2, 0.0), BasalStep(hour / 2, hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsAreCutAtTheWindow() {
+        val basals = listOf(basal(0, 3 * hour, 1.0))
+        val temps = listOf(temp(2 * hour, 4 * hour, 0.5))
+
+        assertThat(basalSteps(basals, temps, hour, 3 * hour)).containsExactly(
+            BasalStep(hour, 2 * hour, 1.0), BasalStep(2 * hour, 3 * hour, 0.5)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsJoinTouchingStepsWithTheSameRate() {
+        // Two profile segments at the same rate, and a temp at the profile's rate, are one flat step
+        val basals = listOf(basal(0, hour, 1.0), basal(hour, 2 * hour, 1.0))
+        val temps = listOf(temp(hour / 2, hour, 1.0))
+
+        assertThat(basalSteps(basals, temps, 0, 2 * hour)).containsExactly(BasalStep(0, 2 * hour, 1.0))
+    }
+
+    @Test fun basalStepsJoinTheBasalUpToNowAndTheBasalAfterNow() {
+        // The phone sends the basal in two parts that meet at now (here: at 1 h). A temp that runs over now
+        // comes as one piece in each part.
+        val now = hour
+        val basals = listOf(basal(0, now, 1.0)) + listOf(basal(now, 2 * hour, 1.0))
+        val temps = listOf(temp(hour / 2, now, 2.5)) + listOf(temp(now, hour + hour / 2, 2.5))
+
+        assertThat(basalSteps(basals, temps, 0, 2 * hour)).containsExactly(
+            BasalStep(0, hour / 2, 1.0), BasalStep(hour / 2, hour + hour / 2, 2.5), BasalStep(hour + hour / 2, 2 * hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsLeaveAGapWhereNothingWasSent() {
+        val basals = listOf(basal(0, hour, 1.0), basal(2 * hour, 3 * hour, 1.0))
+
+        assertThat(basalSteps(basals, emptyList(), 0, 3 * hour)).containsExactly(
+            BasalStep(0, hour, 1.0), BasalStep(2 * hour, 3 * hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsAreEmptyWithoutDataOrWithAnEmptyWindow() {
+        assertThat(basalSteps(emptyList(), emptyList(), 0, hour)).isEmpty()
+        assertThat(basalSteps(listOf(basal(0, hour, 1.0)), emptyList(), hour, hour)).isEmpty()
+    }
+
+    // --- basalsAheadAt / tempsAheadAt -----------------------------------------
+
+    /** What the phone sent at [sentAt]: the profile to 90 min after it, and a temp that runs over it for 30 min more. */
+    private fun sentAt(sentAt: Long) = EventData.TreatmentData(
+        arrayListOf(EventData.TreatmentData.TempBasal(sentAt - hour / 2, 1.0, sentAt, 2.5, 2.5)),
+        arrayListOf(basal(sentAt - 6 * hour, sentAt, 1.0)),
+        arrayListOf(), arrayListOf(),
+        basalsAhead = arrayListOf(basal(sentAt, sentAt + hour + hour / 2, 1.0)),
+        tempsAhead = arrayListOf(EventData.TreatmentData.TempBasal(sentAt, 2.5, sentAt + hour / 2, 1.0, 2.5))
+    )
+
+    @Test fun theBasalAfterTheSendIsDrawnWholeWhileTheDataIsFresh() {
+        val data = sentAt(10 * hour)
+
+        // The phone sends about each 5 minutes: some minutes after the send the plan still counts as delivered
+        for (now in listOf(10 * hour, 10 * hour + 5 * 60_000L, 10 * hour + BASAL_PLAN_TRUSTED_MS)) {
+            assertThat(data.basalsAheadAt(now)).isEqualTo(data.basalsAhead)
+            assertThat(data.tempsAheadAt(now)).isEqualTo(data.tempsAhead)
+        }
+    }
+
+    @Test fun withOldDataOnlyTheBasalAfterNowIsLeft() {
+        val sent = 10 * hour
+        val data = sentAt(sent)
+        val now = sent + 20 * 60_000L
+
+        // The time from the send to now is a gap: the loop can have changed the plan
+        assertThat(data.basalsAheadAt(now)).containsExactly(basal(now, sent + hour + hour / 2, 1.0))
+        // The temp ran already at now, so it has no riser there
+        assertThat(data.tempsAheadAt(now)).containsExactly(EventData.TreatmentData.TempBasal(now, 2.5, sent + hour / 2, 1.0, 2.5))
+    }
+
+    @Test fun withVeryOldDataNoBasalAfterTheSendIsLeft() {
+        val data = sentAt(10 * hour)
+        val now = 12 * hour
+
+        assertThat(data.basalsAheadAt(now)).isEmpty()
+        assertThat(data.tempsAheadAt(now)).isEmpty()
+    }
+
+    @Test fun aPhoneThatSendsNoBasalAfterNowGivesEmptyLists() {
+        val data = EventData.TreatmentData(arrayListOf(), arrayListOf(basal(0, hour, 1.0)), arrayListOf(), arrayListOf())
+
+        assertThat(data.basalsAheadAt(5 * hour)).isEmpty()
+        assertThat(data.tempsAheadAt(5 * hour)).isEmpty()
+    }
+
+    // --- bgGraphSettings -----------------------------------------------------
+
+    /** Settings where each switch has its default, but the switch with the key [changed] has the other value. */
+    private fun spWith(changed: Int? = null): SP = mock<SP>().also { sp ->
+        whenever(sp.getBoolean(any<Int>(), any())).thenAnswer {
+            val default = it.getArgument<Boolean>(1)
+            if (it.getArgument<Int>(0) == changed) !default else default
+        }
+    }
+
+    @Test fun bgGraphSettingsHaveTheDefaultsOfTheSettingsScreen() {
+        // The defaults in graph_preferences.xml: all on
+        assertThat(bgGraphSettings(spWith())).isEqualTo(
+            BgGraphSettings(showBasal = true, showTempBasal = true, showBolus = true, showCarbs = true, showPredictions = true, showGrid = true)
+        )
+        assertThat(BgGraphSettings()).isEqualTo(bgGraphSettings(spWith()))
+    }
+
+    // The settings screen and the tile ask for a new picture when one of these keys changes. A switch
+    // that is read but is not in the list would change the complication and the tile only with the
+    // next data from the phone.
+    @Test fun bgGraphSettingKeysAreTheKeysThatBgGraphSettingsReads() {
+        val sp = spWith()
+        bgGraphSettings(sp)
+
+        val keysRead = argumentCaptor<Int>()
+        verify(sp, times(bgGraphSettingKeys.size)).getBoolean(keysRead.capture(), any())
+        assertThat(keysRead.allValues).containsExactlyElementsIn(bgGraphSettingKeys)
+    }
+
+    @Test fun bgGraphSettingsReadEachSwitchFromItsOwnKey() {
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_basal))).isEqualTo(BgGraphSettings(showBasal = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_temp_basal))).isEqualTo(BgGraphSettings(showTempBasal = false))
+        // "Highlight Basals" is a setting of the code-based watch faces. It does not change this graph.
+        assertThat(bgGraphSettings(spWith(R.string.key_highlight_basals))).isEqualTo(BgGraphSettings())
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_bolus))).isEqualTo(BgGraphSettings(showBolus = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_carbs))).isEqualTo(BgGraphSettings(showCarbs = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_prediction_lines))).isEqualTo(BgGraphSettings(showPredictions = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_grid))).isEqualTo(BgGraphSettings(showGrid = false))
     }
 }
