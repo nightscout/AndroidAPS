@@ -23,6 +23,7 @@ import app.aaps.pump.danar.SerialIOThread
 import app.aaps.pump.danar.comm.MessageBase
 import app.aaps.pump.danar.comm.MessageHashTableBase
 import app.aaps.pump.danar.comm.MsgBolusStop
+import app.aaps.pump.danar.comm.MsgHistoryBolus
 import app.aaps.pump.danar.comm.MsgSetBasalProfile
 import app.aaps.pump.danar.comm.MsgSettingBasal
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -246,6 +247,47 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
             val result = testService.loadHistory(type)
             assertThat(result).isNotNull()
         }
+    }
+
+    /** A history read of boluses on a link that is up until [onRead] ends it. */
+    private fun readHistory(onRead: (endLink: () -> Unit) -> Unit): PumpEnactResult {
+        var connected = true
+        val socket = mock(RfcommSocket::class.java)
+        `when`(socket.isConnected).thenAnswer { connected }
+        `when`(preferences.get(DanaStringNonKey.RName)).thenReturn("TestPump")
+        `when`(testService.rfcommTransport.getSocketForDevice("TestPump")).thenReturn(socket)
+        testService.getSocketForSelectedPump()
+        pumpAnswers { message ->
+            if (message is MsgHistoryBolus) onRead { connected = false }
+            null
+        }
+        return testService.loadHistory(RecordTypes.RECORD_TYPE_BOLUS)
+    }
+
+    // The wait ends when the link is gone too. This was reported as a complete history.
+    @Test
+    fun aHistoryReadWhoseLinkEndsIsNotDone() {
+        val result = readHistory { endLink -> endLink() }
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Pump connection error")
+    }
+
+    @Test
+    fun aHistoryReadThatThePumpEndsIsDone() {
+        val result = readHistory { danaPump.historyDoneReceived = true }
+
+        assertThat(result.success).isTrue()
+    }
+
+    @Test
+    fun aHistoryReadIsDoneWhenTheLinkEndsAfterTheLastRecord() {
+        val result = readHistory { endLink ->
+            danaPump.historyDoneReceived = true
+            endLink()
+        }
+
+        assertThat(result.success).isTrue()
     }
 
     @Test

@@ -33,6 +33,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.workflow.MetroService
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.dana.DanaPump
 import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.pump.dana.R
@@ -285,7 +286,7 @@ abstract class AbstractDanaRExecutionService : MetroService() {
         SystemClock.sleep(200)
         sendToPump(MsgPCCommStop(injector))
         if (completed) result.success(true).comment("OK")
-        else result.success(false).comment("Timeout waiting for history")
+        else result.success(false).comment(CoreUiStrings.connection_error)
         return result
     }
 
@@ -296,7 +297,7 @@ abstract class AbstractDanaRExecutionService : MetroService() {
      * still reported connected kept this loop, and so the whole command queue, busy forever (#5209).
      *
      * @param endWhenQuietFor when not null, it also ends when the pump has sent nothing for this long
-     * @return false only when it gave up because of the time limit
+     * @return false when the history is not complete: the link ended before the pump was done, or the time limit was reached
      */
     protected fun waitForHistoryDone(endWhenQuietFor: Long? = null): Boolean {
         val startWait = System.currentTimeMillis()
@@ -312,7 +313,8 @@ abstract class AbstractDanaRExecutionService : MetroService() {
             }
             SystemClock.sleep(100)
         }
-        return true
+        if (!danaPump.historyDoneReceived) aapsLogger.warn(LTag.PUMPCOMM, "The link ended during the history read")
+        return danaPump.historyDoneReceived
     }
 
     fun waitForWholeMinute() {
