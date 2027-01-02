@@ -10,7 +10,6 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
-import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
@@ -121,11 +120,8 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         }
 
         // The pod is made here, with the test clock. The central of the app's emulator mode then finds it.
-        val pumpEmulators = PumpEmulators()
-        emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) {
-            PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5, now = { podTime.get() })
-        }
-        val central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
+        emulator = PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5, now = { podTime.get() })
+        val central = O5EmulatedPod.central(aapsLogger, config, emulator)
         pod = central.devices.single() as PodEmulatorPeripheral
         // The pod state of the app, with its stored text in memory
         var stored = ""
@@ -205,6 +201,22 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
 
         assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+    }
+
+    /** The same driver and the same emulator, with no app start between the two pods. */
+    @Test
+    fun `after a deactivation a new pod is activated without an app start`() {
+        activate()
+        val old = emulator.state.address
+        assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+
+        activate()
+
+        assertThat(emulator.state.address).isNotEqualTo(old)
+        assertThat(podState.bluetoothAddress).isEqualTo(emulator.state.address)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
+        assertThat(emulator.state.running).isTrue()
     }
 
     /**

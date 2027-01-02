@@ -1,6 +1,6 @@
 plugins {
     id("kmp-android-library")
-    // The emulated pod is saved for a test that kills the app.
+    // The emulated pod is saved, so it is the same after an app start.
     id("kotlinx-serialization")
 }
 

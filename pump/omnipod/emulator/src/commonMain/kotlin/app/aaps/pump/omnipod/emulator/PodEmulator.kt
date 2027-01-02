@@ -42,7 +42,14 @@ class PodEmulator(
     state: EmulatedPodState = newPod(),
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     /** What the pod says it is: 4 for a Dash, 5 for an Omnipod 5. See `PodType` in the driver. */
-    private val productId: Int = PRODUCT_ID_DASH
+    private val productId: Int = PRODUCT_ID_DASH,
+    /**
+     * Gets the pod as text after each change that the driver or a test makes: a pairing, a new session number, a command, a
+     * fault and a new pod. What changes with the time alone is not saved: the pod counts it again from the saved text. A
+     * failure that a test prepared and that did not happen yet, as [loseAnswer], is not saved either: each app start has none.
+     * Null: the pod is not saved. See [savedOrNew].
+     */
+    private val save: ((String) -> Unit)? = null
 ) {
 
     var state: EmulatedPodState = state
@@ -104,6 +111,7 @@ class PodEmulator(
             }
             else                          -> return@withLock false
         }
+        changed()
         true
     }
 
@@ -147,6 +155,7 @@ class PodEmulator(
         s.alertFiresAt.fill(0)
         s.alertEndsAt.fill(0)
         s.lowReservoirPulses = null
+        changed()
         true
     }
 
@@ -184,6 +193,7 @@ class PodEmulator(
         if (!activating()) return@withLock false
         state.activatedAt = now() - minutes * MINUTE_MS
         exceedActivationTime()
+        changed()
         true
     }
 
@@ -195,6 +205,14 @@ class PodEmulator(
         nextBolusFaultAtPulses = null
         nextPairingKeyLost = false
         nextSessionAnswerLost = false
+        changed()
+    }
+
+    /** As [replaceWithNewPod], but only when this pod is deactivated. Returns false, and changes nothing, for any other pod. */
+    fun replaceDeactivatedPod(): Boolean = lock.withLock {
+        if (state.podStatus != EmulatedPodState.STATUS_DEACTIVATED) return@withLock false
+        replaceWithNewPod()
+        true
     }
 
     fun snapshot(linkUp: Boolean): EmulatedPumpState = lock.withLock {
@@ -233,7 +251,13 @@ class PodEmulator(
 
     fun saveState(): ByteArray = lock.withLock {
         settle()
-        Json.encodeToString(EmulatedPodState.serializer(), state).encodeToByteArray()
+        asText().encodeToByteArray()
+    }
+
+    private fun asText(): String = Json.encodeToString(EmulatedPodState.serializer(), state)
+
+    private fun changed() {
+        save?.invoke(asText())
     }
 
     // ---- Pairing, called by the transport ------------------------------------------------------------------------
@@ -254,6 +278,7 @@ class PodEmulator(
         state.pairedPodId = podId?.toInt()
         state.pairedControllerId = controllerId?.toInt()
         state.controllerPublicKey = controllerPublicKey
+        changed()
     }
 
     /**
@@ -272,6 +297,7 @@ class PodEmulator(
     internal fun takeSessionNumber(number: Long): Boolean = lock.withLock {
         if (number <= state.sessionNumber) return@withLock false
         state.sessionNumber = number
+        changed()
         true
     }
 
@@ -313,6 +339,8 @@ class PodEmulator(
             return@withLock null
         }
         val answer = run(blocks, sequence)
+        // Before the answer goes out: the driver must never know more of the pod than the saved text.
+        changed()
         if (kind != null && lostAnswers.firstOrNull() == kind) {
             lostAnswers.removeFirst()
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the answer to $kind is lost")
@@ -1065,6 +1093,30 @@ class PodEmulator(
         fun restore(saved: ByteArray, aapsLogger: AAPSLogger? = null, productId: Int = PRODUCT_ID_DASH): PodEmulator =
             PodEmulator(aapsLogger, Json.decodeFromString(EmulatedPodState.serializer(), saved.decodeToString()), productId = productId)
 
+        /**
+         * The emulator for an app start. It is the pod of [saved], a text that [save] got, when the driver knows a pod with
+         * the same address ([driverAddress]). Else it is a new pod: the driver has no pod, it has another one, or the text
+         * cannot be read. A new pod is saved at once: the driver stores the address before the pairing ends.
+         */
+        fun savedOrNew(
+            saved: String?,
+            driverAddress: String?,
+            aapsLogger: AAPSLogger? = null,
+            productId: Int = PRODUCT_ID_DASH,
+            now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+            save: (String) -> Unit
+        ): PodEmulator {
+            val state = if (saved.isNullOrEmpty() || driverAddress == null) null else try {
+                savedPodJson.decodeFromString(EmulatedPodState.serializer(), saved).takeIf { it.address == driverAddress }
+            } catch (e: IllegalArgumentException) {
+                // SerializationException is one too.
+                aapsLogger?.error(LTag.PUMPEMULATOR, "Pod: the saved pod cannot be read", e)
+                null
+            }
+            aapsLogger?.debug(LTag.PUMPEMULATOR, if (state == null) "Pod: a new pod" else "Pod: the pod from before the app start")
+            return PodEmulator(aapsLogger, state ?: newPod(), now, productId, save).also { if (state == null) it.changed() }
+        }
+
         /** A pod with a random address and serial, so it is never taken for a real pod or for the pod before it. */
         fun newPod(): EmulatedPodState = EmulatedPodState().apply {
             address = "EE:" + (1..5).joinToString(":") { Random.nextInt(256).toString(16).uppercase().padStart(2, '0') }
@@ -1076,6 +1128,9 @@ class PodEmulator(
             EmulatedCommand.BOLUS_START, EmulatedCommand.BOLUS_STOP, EmulatedCommand.TEMP_BASAL_START,
             EmulatedCommand.TEMP_BASAL_STOP, EmulatedCommand.BASAL_PROFILE, EmulatedCommand.STATUS
         )
+
+        /** Skips a field that it does not know. So an older build keeps the pod that a newer build with one more field saved. */
+        private val savedPodJson = Json { ignoreUnknownKeys = true }
 
         // Command blocks, see `CommandType` in the driver.
         private const val CMD_SET_UNIQUE_ID = 0x03

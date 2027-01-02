@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
@@ -14,6 +15,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5Radio
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
+import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
@@ -38,6 +40,9 @@ object O5RadioBindings {
     /**
      * The pod itself lives in [PumpEmulators]: it is the same pod after a test restarts the app, as a real one would
      * be. A new pod has a new address, so the central then gets the device again under that address.
+     *
+     * It is also in the preferences, so it is the same pod after an app start, as long as the driver knows it. See
+     * [PodEmulator.savedOrNew].
      */
     @Provides
     @SingleIn(AppScope::class)
@@ -46,11 +51,20 @@ object O5RadioBindings {
         config: Config,
         aapsLogger: AAPSLogger,
         pumpEmulators: PumpEmulators,
+        preferences: Preferences,
+        podState: O5PodStateManager,
         phone: BleCentral
     ): BleCentral {
         if (!config.isEnabled(Omnipod5Options.EMULATE_OMNIPOD_5)) return phone
         aapsLogger.debug(LTag.PUMPEMULATOR, "Omnipod 5 emulator active - real Bluetooth is not used")
-        return O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
+        val emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) {
+            PodEmulator.savedOrNew(
+                preferences.getIfExists(O5StringNonPreferenceKey.EmulatedPod), podState.bluetoothAddress, aapsLogger, PodEmulator.PRODUCT_ID_OMNIPOD_5
+            ) {
+                preferences.put(O5StringNonPreferenceKey.EmulatedPod, it)
+            }
+        }
+        return O5EmulatedPod.central(aapsLogger, config, emulator)
     }
 
     @Provides
@@ -67,13 +81,12 @@ object O5RadioBindings {
 object O5EmulatedPod {
 
     /**
-     * A central whose one device is the emulated pod. It also puts in the controller credentials that the driver needs
+     * A central whose one device is the emulated pod [emulator]. It also puts in the controller credentials that the driver needs
      * for a pairing, see [installCredentials].
      */
-    fun central(aapsLogger: AAPSLogger, config: Config, pumpEmulators: PumpEmulators): EmulatedBleCentral {
+    fun central(aapsLogger: AAPSLogger, config: Config, emulator: PodEmulator): EmulatedBleCentral {
         installCredentials()
         val central = EmulatedBleCentral(aapsLogger)
-        val emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) { PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) }
         lateinit var pod: PodEmulatorPeripheral
         pod = PodEmulatorPeripheral(emulator, aapsLogger, config, PodType.OMNIPOD_5, { O5RegistrationData.get(it)?.publicKey }) { old ->
             central.remove(old)

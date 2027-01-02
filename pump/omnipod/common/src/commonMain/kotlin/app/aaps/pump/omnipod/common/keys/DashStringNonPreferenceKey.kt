@@ -10,6 +10,9 @@ enum class DashStringNonPreferenceKey(
 
     PodState("AAPS.OmnipodDash.pod_state", ""),
 
+    /** The emulated pod, only with the `emulate_omnipod_dash` option. Not exported: it belongs to this phone. */
+    EmulatedPod("AAPS.OmnipodDash.emulated_pod", "", exportable = false),
+
     /**
      * When the alerts of the pod started, see `OmnipodAlerts`: the same occurrence is raised again after an app
      * restart, so a silence the user gave holds. Used by Dash and Omnipod 5. Not exported: it belongs to this phone and

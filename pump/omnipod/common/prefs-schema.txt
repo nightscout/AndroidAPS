@@ -9,4 +9,5 @@ AAPS.Omnipod.low_reservoir_alert_enabled|OmnipodBooleanPreferenceKey|true
 AAPS.Omnipod.low_reservoir_alert_units|OmnipodIntPreferenceKey|true
 AAPS.Omnipod.smb_beeps_enabled|OmnipodBooleanPreferenceKey|true
 AAPS.Omnipod.tbr_beeps_enabled|OmnipodBooleanPreferenceKey|true
+AAPS.OmnipodDash.emulated_pod|DashStringNonPreferenceKey|false
 AAPS.OmnipodDash.pod_state|DashStringNonPreferenceKey|true

@@ -233,6 +233,57 @@ class PodEmulatorPeripheralTest {
         pod.connect().close()
     }
 
+    @Test
+    fun `after a deactivation a scan finds a new pod and the old one is gone`() = runBlocking {
+        for (type in listOf(PodType.DASH, PodType.OMNIPOD_5)) {
+            val pod = pod(type)
+            val old = pod.peripheral.device
+            val oldLink = pod.connect()
+            pod.peripheral.emulator.paired(ByteArray(16), podId = 0x1093L, controllerId = 0x1092L)
+            pod.peripheral.emulator.state.podStatus = EmulatedPodState.STATUS_DEACTIVATED
+            // Nothing changes before the scan.
+            assertThat(pod.peripheral.device).isEqualTo(old)
+            assertThat(oldLink.state.value).isEqualTo(LinkState.Up)
+
+            val found = pod.scan()!!
+
+            assertThat(found.device).isNotEqualTo(old)
+            assertThat(found.device).isEqualTo(pod.peripheral.device)
+            assertThat(PodAdvertisement.parse(found.serviceUuids, type)!!.pairable).isTrue()
+            assertThat(withTimeout(LONG) { oldLink.state.first { it != LinkState.Up } }).isInstanceOf(LinkState.Lost::class.java)
+            assertThat(pod.central.connect(old, ConnectOptions(timeout = SHORT))).isInstanceOf(BleResult.Failed::class.java)
+            pod.connect().close()
+            // The next scan finds the same new pod.
+            assertThat(pod.scan()!!.device).isEqualTo(found.device)
+        }
+    }
+
+    @Test
+    fun `a deactivated pod does not answer a connect`() = runBlocking {
+        val pod = pod()
+        val old = pod.peripheral.device
+        pod.peripheral.emulator.state.podStatus = EmulatedPodState.STATUS_DEACTIVATED
+
+        val connect = pod.central.connect(old, ConnectOptions(timeout = SHORT))
+
+        assertThat((connect as BleResult.Failed).failure.kind).isEqualTo(BleFailure.Kind.TIMEOUT)
+        assertThat(pod.peripheral.device).isEqualTo(old)
+    }
+
+    @Test
+    fun `out of range there is no new pod after a deactivation`() = runBlocking {
+        val pod = pod()
+        val old = pod.peripheral.device
+        pod.peripheral.emulator.state.podStatus = EmulatedPodState.STATUS_DEACTIVATED
+        pod.peripheral.setOutOfRange(true)
+
+        assertThat(pod.scan()).isNull()
+        assertThat(pod.peripheral.device).isEqualTo(old)
+
+        pod.peripheral.setOutOfRange(false)
+        assertThat(pod.scan()!!.device).isNotEqualTo(old)
+    }
+
     private companion object {
 
         val SHORT = 300.milliseconds

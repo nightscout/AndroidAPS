@@ -16,6 +16,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceMa
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnectionFactory
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManagerImpl
+import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.dash.OmnipodDashOptions
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
@@ -54,6 +55,9 @@ object OmnipodDashBindings {
     /**
      * The pod itself lives in [PumpEmulators]: it is the same pod after a test restarts the app, as a real one would
      * be. A new pod has a new address, so the central then gets the device again under that address.
+     *
+     * It is also in the preferences, so it is the same pod after an app start, as long as the driver knows it. See
+     * [PodEmulator.savedOrNew].
      */
     @Provides
     @SingleIn(AppScope::class)
@@ -62,13 +66,20 @@ object OmnipodDashBindings {
         config: Config,
         aapsLogger: AAPSLogger,
         pumpEmulators: PumpEmulators,
+        preferences: Preferences,
+        podState: OmnipodDashPodStateManager,
         phone: BleCentral
     ): BleCentral {
         if (!config.isEnabled(OmnipodDashOptions.EMULATE_OMNIPOD_DASH)) return phone
         aapsLogger.debug(LTag.PUMPEMULATOR, "Omnipod Dash emulator active - real Bluetooth is not used")
         val central = EmulatedBleCentral(aapsLogger)
+        val emulator = pumpEmulators.getOrCreate(PodEmulator.KEY) {
+            PodEmulator.savedOrNew(preferences.getIfExists(DashStringNonPreferenceKey.EmulatedPod), podState.bluetoothAddress, aapsLogger) {
+                preferences.put(DashStringNonPreferenceKey.EmulatedPod, it)
+            }
+        }
         lateinit var pod: PodEmulatorPeripheral
-        pod = PodEmulatorPeripheral(pumpEmulators.getOrCreate(PodEmulator.KEY) { PodEmulator(aapsLogger) }, aapsLogger, config) { old ->
+        pod = PodEmulatorPeripheral(emulator, aapsLogger, config) { old ->
             central.remove(old)
             central.add(pod)
         }

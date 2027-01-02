@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * All an emulated Omnipod Dash pod holds. Saved as JSON, so a test that kills the app can keep the pod as it was.
+ * All an emulated Omnipod pod holds. Saved as JSON, so the pod is the same after an app start.
  *
  * Insulin is counted in pulses of 0.05 U, as the pod does.
  */
