@@ -104,7 +104,6 @@ import kotlinx.coroutines.runBlocking
 import org.apache.commons.lang3.Strings
 import org.joda.time.DateTime
 import java.text.Normalizer
-import java.util.Locale
 import java.util.regex.Pattern
 import kotlin.math.max
 import kotlin.math.min
@@ -308,8 +307,9 @@ class SmsCommunicatorPlugin(
                 T.mins(preferences.get(IntKey.SmsRemoteBolusDistance).toLong()).msecs()
             else Constants.REMOTE_BOLUS_MIN_DISTANCE
 
-        if (divided.isNotEmpty() && isCommand(divided[0].uppercase(Locale.getDefault()), receivedSms.phoneNumber)) {
-            when (divided[0].uppercase(Locale.getDefault())) {
+        // uppercase() with no locale: in Turkish the capital of "i" is another letter, and "profile" would be no command
+        if (divided.isNotEmpty() && isCommand(divided[0].uppercase(), receivedSms.phoneNumber)) {
+            when (divided[0].uppercase()) {
                 "BG"       ->
                     if (divided.size == 1) processBG(receivedSms)
                     else sendSMS(Sms(receivedSms.phoneNumber, rh.gs(SyncStrings.wrong_format)))
@@ -438,7 +438,7 @@ class SmsCommunicatorPlugin(
 
     private suspend fun processLOOP(divided: Array<String>, receivedSms: Sms) {
         profileFunction.getProfile() ?: return
-        when (divided[1].uppercase(Locale.getDefault())) {
+        when (divided[1].uppercase()) {
             "DISABLE", "STOP" -> {
                 if (loop.allowedNextModes().contains(RM.Mode.DISABLED_LOOP)) {
                     val passCode = generatePassCode()
@@ -554,8 +554,8 @@ class SmsCommunicatorPlugin(
                 receivedSms.processed = true
             }
 
-            isCommand(divided[1].uppercase(Locale.getDefault()), receivedSms.phoneNumber) -> {
-                commands[divided[1].uppercase(Locale.getDefault())]?.let {
+            isCommand(divided[1].uppercase(), receivedSms.phoneNumber) -> {
+                commands[divided[1].uppercase()]?.let {
                     sendSMS(Sms(receivedSms.phoneNumber, it))
                     receivedSms.processed = true
                 }
@@ -640,9 +640,9 @@ class SmsCommunicatorPlugin(
         }
         val profileName = profileFunction.getProfileName()
         val list = store.getProfileList()
-        if (divided[1].uppercase(Locale.getDefault()) == "STATUS") {
+        if (divided[1].uppercase() == "STATUS") {
             sendSMS(Sms(receivedSms.phoneNumber, profileName))
-        } else if (divided[1].uppercase(Locale.getDefault()) == "LIST") {
+        } else if (divided[1].uppercase() == "LIST") {
             if (list.isEmpty()) sendSMS(Sms(receivedSms.phoneNumber, rh.gs(CoreUiStrings.invalid_profile)))
             else {
                 var reply = ""
@@ -691,7 +691,7 @@ class SmsCommunicatorPlugin(
     }
 
     private suspend fun processBASAL(divided: Array<String>, receivedSms: Sms) {
-        if (divided[1].uppercase(Locale.getDefault()) == "CANCEL" || divided[1].uppercase(Locale.getDefault()) == "STOP") {
+        if (divided[1].uppercase() == "CANCEL" || divided[1].uppercase() == "STOP") {
             val passCode = generatePassCode()
             val reply = rh.gs(SyncStrings.smscommunicator_basal_stop_reply_with_code, passCode)
             receivedSms.processed = true
@@ -759,7 +759,7 @@ class SmsCommunicatorPlugin(
     }
 
     private suspend fun processEXTENDED(divided: Array<String>, receivedSms: Sms) {
-        if (divided[1].uppercase(Locale.getDefault()) == "CANCEL" || divided[1].uppercase(Locale.getDefault()) == "STOP") {
+        if (divided[1].uppercase() == "CANCEL" || divided[1].uppercase() == "STOP") {
             val passCode = generatePassCode()
             val reply = rh.gs(SyncStrings.smscommunicator_extended_stop_reply_with_code, passCode)
             receivedSms.processed = true
@@ -874,7 +874,7 @@ class SmsCommunicatorPlugin(
         var grams = SafeParse.stringToInt(divided[1])
         var time = dateUtil.now()
         if (divided.size > 2) {
-            time = toTodayTime(divided[2].uppercase(Locale.getDefault()))
+            time = toTodayTime(divided[2].uppercase())
             if (time == 0L) {
                 sendSMS(Sms(receivedSms.phoneNumber, rh.gs(SyncStrings.wrong_format)))
                 return
@@ -910,7 +910,7 @@ class SmsCommunicatorPlugin(
         val isStop = divided[1].equals("STOP", ignoreCase = true) || divided[1].equals("CANCEL", ignoreCase = true)
         if (isMeal || isActivity || isHypo) {
             val passCode = generatePassCode()
-            val reply = rh.gs(SyncStrings.smscommunicator_temptarget_with_code, divided[1].uppercase(Locale.getDefault()), passCode)
+            val reply = rh.gs(SyncStrings.smscommunicator_temptarget_with_code, divided[1].uppercase(), passCode)
             receivedSms.processed = true
             val reason = when {
                 isMeal     -> TT.Reason.EATING_SOON

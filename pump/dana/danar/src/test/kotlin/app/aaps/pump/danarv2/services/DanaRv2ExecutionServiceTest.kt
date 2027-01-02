@@ -4,9 +4,13 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.rfcomm.RfcommSocket
+import app.aaps.core.interfaces.pump.rfcomm.RfcommTransport
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.alerts.DanaAlerts
+import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danar.comm.MessageBase
 import app.aaps.pump.danarv2.DanaRv2Plugin
 import app.aaps.pump.danarv2.comm.MessageHashTableRv2
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -28,8 +32,20 @@ class DanaRv2ExecutionServiceTest : TestBaseWithProfile() {
     @Mock lateinit var danaPump: DanaPump
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var danaAlerts: DanaAlerts
+    @Mock lateinit var rfcommTransport: RfcommTransport
+    @Mock lateinit var rfcommSocket: RfcommSocket
 
     private lateinit var danaRv2ExecutionService: DanaRv2ExecutionService
+
+    init {
+        addInjector { message ->
+            if (message is MessageBase) {
+                message.aapsLogger = aapsLogger
+                message.dateUtil = dateUtil
+                message.danaPump = danaPump
+            }
+        }
+    }
 
     @BeforeEach
     fun setup() {
@@ -48,6 +64,8 @@ class DanaRv2ExecutionServiceTest : TestBaseWithProfile() {
         danaRv2ExecutionService.danaRv2Plugin = danaRv2Plugin
         danaRv2ExecutionService.commandQueue = commandQueue
         danaRv2ExecutionService.messageHashTableRv2 = messageHashTableRv2
+        danaRv2ExecutionService.rfcommTransport = rfcommTransport
+        danaRv2ExecutionService.injector = injector
         //danaRv2ExecutionService.profileFunction = profileFunction
 
         `when`(rh.gs(anyInt())).thenReturn("test")
@@ -75,6 +93,20 @@ class DanaRv2ExecutionServiceTest : TestBaseWithProfile() {
 
         assertThat(result).isNotNull()
         assertThat(result.success).isFalse()
+    }
+
+    // The status read compares the stop state of the pump with AAPS only after a complete read: the history has the exact
+    // times of a stop. A read that lost its link was taken as complete.
+    @Test
+    fun anEventReadWhoseLinkEndsIsNotDone() {
+        `when`(danaRv2Plugin.isInitialized()).thenReturn(true)
+        `when`(preferences.get(DanaStringNonKey.RName)).thenReturn("TestPump")
+        `when`(rfcommTransport.getSocketForDevice("TestPump")).thenReturn(rfcommSocket)
+        // Up at the check before the read, gone in the wait
+        `when`(rfcommSocket.isConnected).thenReturn(true, false)
+        danaRv2ExecutionService.getSocketForSelectedPump()
+
+        assertThat(danaRv2ExecutionService.loadEvents().success).isFalse()
     }
 
     @Test
