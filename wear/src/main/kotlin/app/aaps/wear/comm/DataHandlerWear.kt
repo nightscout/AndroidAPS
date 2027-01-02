@@ -75,7 +75,6 @@ import app.aaps.wear.tile.RunningModeTileService
 import app.aaps.wear.tile.SceneTileService
 import app.aaps.wear.tile.TempTargetTileService
 import app.aaps.wear.tile.UserActionTileService
-import app.aaps.wear.watchfaces.PushedFace
 import app.aaps.wear.watchfaces.WatchFacePushHelper
 import app.aaps.wear.watchfaces.utils.WatchfaceViewAdapter.Companion.SelectedWatchFace
 import com.google.android.gms.wearable.WearableListenerService
@@ -260,7 +259,7 @@ class DataHandlerWear(
             // Else it opens the main settings menu, from which every screen is reachable. A watch
             // that runs a code-based face opens the settings of that face with a long press on it.
             val intent =
-                if (watchFacePushHelper.isSupported() && watchFacePushHelper.selectedFace == PushedFace.CWF)
+                if (watchFacePushHelper.customFaceIsPushed)
                     Intent(context, WatchfaceConfigurationActivity::class.java)
                         .putExtra(context.getString(R.string.key_selected_watchface), SelectedWatchFace.CUSTOM.ordinal)
                 else Intent(context, PreferenceMenuActivity::class.java)

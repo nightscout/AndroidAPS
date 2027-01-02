@@ -176,6 +176,27 @@ internal class WatchFacePushHelperTest {
         verify(sp, never()).putString(any<String>(), any())
     }
 
+    // The Overview watchface and the Complications watchface read no setting of the Custom watchface
+    @Test
+    fun `with Watch Face Push the settings menu has the Custom watchface row only for the Custom watchface`() {
+        assertThat(customFaceSettingsInMenu(pushSupported = true, selected = PushedFace.CWF)).isTrue()
+        assertThat(customFaceSettingsInMenu(pushSupported = true, selected = PushedFace.OVERVIEW)).isFalse()
+        assertThat(customFaceSettingsInMenu(pushSupported = true, selected = PushedFace.WFS)).isFalse()
+    }
+
+    // Such a watch can run the code-based Custom watchface, whatever the phone has as its choice
+    @Test
+    fun `without Watch Face Push the settings menu has the Custom watchface row for each choice`() {
+        PushedFace.entries.forEach { assertThat(customFaceSettingsInMenu(pushSupported = false, selected = it)).isTrue() }
+    }
+
+    @Test
+    fun `below API 36 the row is there and the Custom watchface does not count as pushed`() {
+        val helper = sut(spOfWatchWithFace(SELECTED_FACE to PushedWatchfaceId.OVERVIEW))
+        assertThat(helper.offersCustomFaceSettings).isTrue()
+        assertThat(sut(spOfWatchWithFace(SELECTED_FACE to PushedWatchfaceId.CWF)).customFaceIsPushed).isFalse()
+    }
+
     private companion object {
 
         /** The names `WatchFacePushHelper` stores under: the choice, and the token of the face it pushed last */

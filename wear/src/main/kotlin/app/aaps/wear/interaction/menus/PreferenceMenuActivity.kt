@@ -10,6 +10,7 @@ import app.aaps.wear.R
 import app.aaps.wear.data.ComplicationDataRepository
 import app.aaps.wear.interaction.WatchfaceConfigurationActivity
 import app.aaps.wear.interaction.utils.MenuListActivity
+import app.aaps.wear.watchfaces.WatchFacePushHelper
 import app.aaps.wear.watchfaces.utils.WatchfaceViewAdapter.Companion.SelectedWatchFace
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
@@ -17,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 class PreferenceMenuActivity : MenuListActivity() {
 
     @Inject lateinit var complicationDataRepository: ComplicationDataRepository
+    @Inject lateinit var watchFacePushHelper: WatchFacePushHelper
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.menu_settings)
@@ -33,12 +35,15 @@ class PreferenceMenuActivity : MenuListActivity() {
             add(MenuItem(R.drawable.ic_complication, getString(R.string.pref_complication_settings)))
             add(MenuItem(R.drawable.ic_others, getString(R.string.pref_others_settings)))
             // The Custom watch face's own settings - what its picture shows, not where it is shown.
-            // Offered on every watch, whatever its make: these settings are what the Watch Face
+            // Offered whatever the make of the watch: these settings are what the Watch Face
             // Format face draws from, and on a watch whose firmware no longer runs code-based faces
-            // this menu is the only way to reach them. Digital and Circle are not offered here:
+            // this menu is the only way to reach them. On a watch with Watch Face Push the row is
+            // there only while the Custom watch face is the face chosen on the phone: the other
+            // faces read none of these settings. Digital and Circle are not offered here:
             // neither exists in the Watch Face Format face, and a watch that can still run them can
             // reach their settings by long-pressing the face.
-            add(MenuItem(R.drawable.watchface_custom, getString(R.string.label_watchface_custom), loadedWatchFaceImage()))
+            if (watchFacePushHelper.offersCustomFaceSettings)
+                add(MenuItem(R.drawable.watchface_custom, getString(R.string.label_watchface_custom), loadedWatchFaceImage()))
         }
 
     /**
