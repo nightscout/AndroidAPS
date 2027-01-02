@@ -76,8 +76,9 @@ class OneTimePassword(
         pin = preferences.get(StringKey.SmsOtpPassword).trim()
     }
 
+    /** The digits are always 0 to 9, as the authenticator app shows them. The locale of the phone can have other digits. */
     private fun generateOneTimePassword(counter: Long): String =
-        key?.let { String.format(Locale.getDefault(), "%06d", totp.generateOneTimePassword(key, counter)) } ?: ""
+        key?.let { String.format(Locale.ROOT, "%06d", totp.generateOneTimePassword(key, counter)) } ?: ""
 
     /**
      * Check if given OTP+PIN is valid
